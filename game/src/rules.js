@@ -2,27 +2,27 @@
 
 export const TRIBES = {
   kacha: {
-    name: 'คชา', title: 'เผ่าช้างศึก', color: '#c81e3a', ground: '#8bd450', tech: 'riding', unit: 'rider', stars: 8,
+    name: 'คชา', title: 'เผ่าช้างศึก', color: '#c81e3a', ground: '#8bd450', tech: 'riding', unit: 'rider', stars: 10,
     desc: 'ชาวป่าฝนผู้ผูกมิตรกับช้าง เริ่มเกมพร้อมควาญช้างและเทคขี่สัตว์ ออกบุกได้ตั้งแต่ตาแรก',
-    rate: { fruit: 1.5, animal: 1.3 }, cities: ['สุวรรณา', 'คชบุรี', 'งาช้าง', 'ทองคำ', 'บัวแดง', 'ศรีวัง', 'ไพรสน', 'นาคา', 'รัตนา', 'เวียงทอง'],
+    rate: { fruit: 1.5, animal: 1.3, crop: 1.3 }, cities: ['สุวรรณา', 'คชบุรี', 'งาช้าง', 'ทองคำ', 'บัวแดง', 'ศรีวัง', 'ไพรสน', 'นาคา', 'รัตนา', 'เวียงทอง'],
   },
   hemman: {
-    name: 'เหมันต์', title: 'เผ่าหิมะ', color: '#2f74e0', ground: '#e9f1f6', tech: 'climbing',
+    name: 'เหมันต์', title: 'เผ่าหิมะ', color: '#2f74e0', ground: '#e9f1f6', tech: 'climbing', stars: 8,
     desc: 'นักรบเคราแดงแห่งแดนน้ำแข็ง ปีนเขาได้ตั้งแต่ต้น และมีแร่โลหะมาก',
-    rate: { mountain: 1.5, metal: 1.4, crop: 0.7 }, cities: ['ฟรอสต์', 'เหมันตรา', 'ไอซ์การ์', 'หิมพาน', 'โนร์ดา', 'คริสตา', 'สโนว์ริน', 'วินเทอรา', 'กลาเซีย', 'หมีขาว'],
+    rate: { mountain: 1.2, metal: 1.5, animal: 1.3 }, cities: ['ฟรอสต์', 'เหมันตรา', 'ไอซ์การ์', 'หิมพาน', 'โนร์ดา', 'คริสตา', 'สโนว์ริน', 'วินเทอรา', 'กลาเซีย', 'หมีขาว'],
   },
   saharin: {
-    name: 'ซาฮาริน', title: 'เผ่าทะเลทราย', color: '#f39a1d', ground: '#f0d48c', tech: 'organization',
+    name: 'ซาฮาริน', title: 'เผ่าทะเลทราย', color: '#f39a1d', ground: '#f0d48c', tech: 'organization', stars: 6,
     desc: 'ผู้สร้างพีระมิดกลางผืนทราย เริ่มด้วยเทคจัดระเบียบ เก็บผลไม้และปลูกพืชได้ไว',
     rate: { forest: 0.4, animal: 0.6, mountain: 0.6, crop: 1.4, fruit: 1.15 }, cities: ['ซาฮารา', 'อนูบ', 'โอเอซิส', 'ราเมส', 'เนฟรู', 'ไคโร', 'สฟิงซ์', 'อมุน', 'ทรายทอง', 'เมมฟา'],
   },
   hedprai: {
-    name: 'เห็ดไพร', title: 'เผ่าป่าเห็ด', color: '#1f9476', ground: '#a9bf4a', tech: 'hunting',
+    name: 'เห็ดไพร', title: 'เผ่าป่าเห็ด', color: '#1f9476', ground: '#a9bf4a', tech: 'hunting', stars: 6,
     desc: 'ชาวเห็ดตัวจิ๋วกับกบยักษ์คู่ใจ เริ่มด้วยเทคล่าสัตว์ บ้านอยู่กลางป่าทึบ',
     rate: { forest: 1.4, mountain: 0.6, animal: .9 }, cities: ['มอสซี่', 'เห็ดหอม', 'สปอรา', 'ไมซี', 'โคนป่า', 'ชุ่มฝน', 'ใบเขียว', 'ทรัฟเฟิล', 'หมวกแดง', 'กบน้อย'],
   },
   takhon: {
-    name: 'ตาโขน', title: 'เผ่าวิญญาณ', color: '#6d45b8', ground: '#a79bc9', tech: null, special: true, start: 'spirit', stars: 8,
+    name: 'ตาโขน', title: 'เผ่าวิญญาณ', color: '#6d45b8', ground: '#a79bc9', tech: null, special: true, start: 'spirit', stars: 7,
     desc: 'กองทัพผีหน้ากากที่เก็บวิญญาณจากสนามรบมาใช้เป็นพลัง เดินทะลุทุกสิ่ง แต่พึ่งพื้นที่ป้องกันตัวไม่ได้',
     rate: {}, cities: ['ด่านซ้าย', 'หวดใหญ่', 'ปรโลก', 'เงาจันทร์', 'พรายน้ำ', 'หลอนลม', 'โขนดำ', 'ม่านหมอก', 'ดวงไฟ', 'คืนเพ็ญ'],
     skills: [
@@ -34,7 +34,7 @@ export const TRIBES = {
     ],
   },
   phidip: {
-    name: 'ผีดิบ', title: 'เผ่าผีดิบ', color: '#3b4957', ground: '#98a082', tech: null, special: true, stars: 5,
+    name: 'ผีดิบ', title: 'เผ่าผีดิบ', color: '#3b4957', ground: '#98a082', tech: null, special: true, stars: 4,
     desc: 'กองทัพคนตายจากสุสานโกธิก ทหารทุกตัวเป็นผีคนละชนิด ตายแล้วลุก กัดแล้วติด ยิ่งรบนานฝูงยิ่งใหญ่ แต่รักษาแผลช้า',
     rate: {}, cities: ['สุสานหลวง', 'ป่าช้า', 'โลงดำ', 'เถ้ากระดูก', 'ระฆังผี', 'จันทร์ดับ', 'หุบมรณะ', 'กะโหลกขาว', 'พลับพลึงแดง', 'นิทรา'],
     skills: [
@@ -48,7 +48,7 @@ export const TRIBES = {
     ],
   },
   rachan: {
-    name: 'บางระจัน', title: 'เผ่าบางระจัน', color: '#8a5a2b', ground: '#c9b765', tech: 'strategy', special: true, stars: 7,
+    name: 'บางระจัน', title: 'เผ่าบางระจัน', color: '#8a5a2b', ground: '#c9b765', tech: 'strategy', special: true, stars: 9,
     desc: 'ชาวบ้านที่ลุกขึ้นสู้ด้วยดาบ ควาย และปืนใหญ่ที่หล่อกันเอง ยิ่งเจ็บยิ่งฮึด ยิ่งอยู่ด้วยกันยิ่งแกร่ง',
     rate: { crop: 1.3, forest: .8 }, cities: ['บางระจัน', 'โพธิ์เก้าต้น', 'บ้านระจัน', 'ทุ่งควาย', 'สี่บัวทอง', 'โพทะเล', 'คอทราย', 'ห้วยไผ่', 'ลานข้าว', 'บ้านขุนโลก'],
     skills: [
@@ -74,21 +74,23 @@ export const TRIBES = {
     ],
   },
 };
-export const TRIBE_IDS = Object.keys(TRIBES);
+/** how each tribe likes to be played, and how hard it is to learn (1 to 3) */
+const PLAY = {kacha: ['บุกไวตั้งแต่ตาแรก',1],hemman: ['คุมภูเขาและแร่ ได้จอมดาบเร็ว',1],saharin: ['โตไวจากไร่และผลไม้',1],hedprai: ['ล่าสัตว์โตไว ซุ่มในป่า',1],takhon: ['ก่อกวนด้วยภูตและหลอกหลอน',3],phidip: ['รบยืดเยื้อ ยิ่งตายยิ่งมาก',2],rachan: ['ตั้งรับในค่าย แล้วสู้เป็นกลุ่ม',2],jamlaeng: ['พลิกแพลงด้วย 2 ร่างและสกิล',3]};
+export const TRIBE_IDS = Object.keys(TRIBES); for (const t of TRIBE_IDS) [TRIBES[t].plays, TRIBES[t].hard] = PLAY[t];
 
 // cost, hp, atk, def, mv, range, skills
 const U = (name, cost, hp, atk, def, mv, range, skills, tech, desc) => ({ name, cost, hp, atk, def, mv, range, skills: new Set(skills), tech, desc });
 export const UNITS = {
   warrior: U('นักรบ', 2, 10, 2, 2, 1, 1, ['dash', 'fortify'], null, 'ทหารพื้นฐาน ราคาถูก'),
-  archer: U('พลธนู', 3, 10, 2, 1, 1, 2, ['dash', 'fortify'], 'archery', 'ยิงไกล 2 ช่อง'),
+  archer: U('พลธนู', 3, 10, 1.5, 1, 1, 2, ['dash', 'fortify'], 'archery', 'ยิงไกล 2 ช่อง'),
   rider: U('ทหารม้า', 3, 10, 2, 1, 2, 1, ['dash', 'escape', 'fortify'], 'riding', 'ตีแล้วเดินหนีได้'),
   defender: U('พลโล่', 3, 15, 1, 2.5, 1, 1, ['fortify'], 'strategy', 'ตัวรับ เลือดและป้องกันสูง แต่สวนกลับเบา'),
-  swordsman: U('จอมดาบ', 5, 15, 3, 3, 1, 1, ['dash'], 'smithery', 'แกร่งทั้งรุกและรับ'),
-  catapult: U('เครื่องยิงหิน', 8, 10, 4, 0, 1, 3, ['stiff'], 'mathematics', 'ยิงไกล 3 ช่อง แต่ป้องกันตัวไม่ได้'),
-  knight: U('อัศวิน', 8, 10, 3.5, 1, 3, 1, ['dash', 'persist', 'fortify'], 'chivalry', 'ฆ่าแล้วตีต่อได้ไม่จำกัด'),
-  giant: U('ยักษ์', 10, 40, 5, 4, 1, 1, ['super'], 'none', 'สุดยอดนักรบ ได้จากการอัปเมือง'),
+  swordsman: U('จอมดาบ', 5, 15, 3, 2.5, 1, 1, ['dash'], 'smithery', 'แกร่งทั้งรุกและรับ'),
+  catapult: U('เครื่องยิงหิน', 8, 10, 3, 0, 1, 3, ['stiff'], 'mathematics', 'ยิงไกล 3 ช่อง แต่ป้องกันตัวไม่ได้'),
+  knight: U('อัศวิน', 8, 10, 3, 1, 3, 1, ['dash', 'persist', 'fortify'], 'chivalry', 'ฆ่าแล้วตีต่อได้ไม่จำกัด'),
+  giant: U('ยักษ์', 10, 40, 4.5, 3.5, 1, 1, ['super'], 'none', 'สุดยอดนักรบ ได้จากการอัปเมือง'),
   spirit: U('ภูตรับใช้', 0, 8, 2, 1, 2, 1, ['dash', 'nocap', 'static'], 'none', 'อยู่ได้ 4 ตาแล้วสลายไป ยึดเมืองไม่ได้'),
-  head: U('หัวกระสือ', 4, 8, 2.5, 1, 2, 2, ['dash', 'fly', 'nocap'], 'none', 'ลอยข้ามป่าเขา พ่นไฟไกล 2 ช่อง ถ้าร่างถูกทำลายจะเสียเลือด 2 ทุกตา'),
+  head: U('หัวกระสือ', 4, 8, 2, 1, 2, 2, ['dash', 'fly', 'nocap'], 'none', 'ลอยข้ามป่าเขา พ่นไฟไกล 2 ช่อง ถ้าร่างถูกทำลายจะเสียเลือด 2 ทุกตา'),
   husk: U('ร่างไร้หัว', 4, 8, 1.5, 2, 1, 1, ['dash', 'fortify'], 'none', 'ร่างที่หัวทิ้งไว้ ยังสู้และยึดเมืองได้ อย่าให้ใครทำลาย'),
 };
 /** second bodies of the shapeshifters; health is shared, so both forms of a pair have the same */
@@ -106,9 +108,9 @@ export const SPLIT = 'catapult';
 const SPECIAL = {
   takhon: {
     rider: { name: 'เสือสมิง' },
-    catapult: { name: 'หมอผี', hp: 10, atk: 2.5, def: 1, mv: 1, range: 2, skills: new Set(['dash', 'possess', 'fortify']), desc: 'ศัตรูที่ฆ่าได้จะกลายเป็นภูตของเรา' },
+    catapult: { name: 'หมอผี', hp: 10, atk: 2, def: 1, mv: 1, range: 2, skills: new Set(['dash', 'possess', 'fortify']), desc: 'ศัตรูที่ฆ่าได้จะกลายเป็นภูตของเรา' },
     knight: { name: 'ขุนสมิง' },
-    giant: { name: 'ตาโขนยักษ์', hp: 30, atk: 4.5, def: 3, mv: 2, skills: new Set(['super', 'aura']), desc: 'ต้นตาทำดาเมจ 2 ให้ศัตรูรอบตัว' },
+    giant: { name: 'ตาโขนยักษ์', hp: 30, atk: 4, def: 3, mv: 2, skills: new Set(['super', 'aura']), desc: 'ต้นตาทำดาเมจ 2 ให้ศัตรูรอบตัว' },
   },
   phidip: {
     warrior: { name: 'ผีดิบ', desc: 'ศพเดินได้ กัดแล้วติดเชื้อ' },
@@ -118,26 +120,26 @@ const SPECIAL = {
     swordsman: { name: 'อัศวินมรณะ', skills: new Set(['dash', 'drain']), desc: 'ดาบรูนดูดเลือดศัตรูมาเป็นของตัวเอง' },
     catapult: { name: 'กระสือ', hp: 12, atk: 2.5, def: 1.5, mv: 1, range: 1, skills: new Set(['dash', 'fortify']), desc: 'ถอดหัวได้ แยกเป็นหัวลอยพ่นไฟกับร่างที่เฝ้าอยู่กับพื้น' },
     knight: { name: 'ยมทูต', skills: new Set(['dash', 'persist', 'drain', 'fortify']), desc: 'เกี่ยวแล้วตีต่อได้ไม่จำกัด และดูดเลือดทุกครั้ง' },
-    giant: { name: 'มังกรกระดูก', hp: 40, atk: 4.5, def: 3, mv: 2, range: 2, skills: new Set(['super', 'fly', 'splash', 'soulfire', 'raise']), desc: 'พ่นไฟโดนทั้งกลุ่ม ไฟลุกค้างบนพื้น 2 ตา ใครตายลุกมาเป็นผีคลานทันที' },
+    giant: { name: 'มังกรกระดูก', hp: 40, atk: 4, def: 3, mv: 2, range: 2, skills: new Set(['super', 'fly', 'splash', 'soulfire', 'raise']), desc: 'พ่นไฟโดนทั้งกลุ่ม ไฟลุกค้างบนพื้น 2 ตา ใครตายลุกมาเป็นผีคลานทันที' },
     spirit: { name: 'ผีคลาน', hp: 6, atk: 2, def: 1, mv: 1, life: 4, desc: 'ซากศัตรูที่ลุกขึ้นมารับใช้เรา อยู่ได้ 4 ตา ยึดเมืองไม่ได้' },
   },
   rachan: {
     warrior: { name: 'ชาวบ้านดาบ', desc: 'คว้าดาบมาจากบ้าน ใจเกินร้อย' }, archer: { name: 'พรานหน้าไม้', desc: 'ยิงหน้าไม้ไกล 2 ช่อง' },
     rider: { name: 'ชาวนาขี่ควาย', desc: 'ควายคู่ทุ่ง ตีแล้วเดินหนีได้' }, defender: { name: 'โล่ไผ่สาน', desc: 'โล่ไม้ไผ่ทั้งแผ่น เลือดและป้องกันสูง' },
     swordsman: { name: 'หนวดเขี้ยวดาบคู่', desc: 'ยอดดาบสองมือ หนวดโง้งเหมือนเขี้ยว' },
-    catapult: { name: 'ปืนใหญ่หล่อเอง', atk: 4.5, skills: new Set(['stiff', 'crack']), desc: 'ยิงไกล 3 ช่อง แรงมาก แต่ลำกล้องร้าว เสียเลือด 2 ทุกครั้งที่ยิง' },
+    catapult: { name: 'ปืนใหญ่หล่อเอง', atk: 3.5, skills: new Set(['stiff', 'crack']), desc: 'ยิงไกล 3 ช่อง แรงมาก แต่ลำกล้องร้าว เสียเลือด 2 ทุกครั้งที่ยิง' },
     knight: { name: 'ขุนควายศึก', desc: 'แม่ทัพขี่ควายเกราะไม้ ฆ่าแล้วตีต่อได้ไม่จำกัด' },
-    giant: { name: 'ควายธนู', hp: 35, atk: 4.5, def: 3.5, mv: 2, skills: new Set(['super', 'stampede']), desc: 'ควายไม้ไผ่ลงอาคม ทุกครั้งที่เดินจะขวิดศัตรูรอบตัว' },
+    giant: { name: 'ควายธนู', hp: 35, atk: 4, def: 3.5, mv: 2, skills: new Set(['super', 'stampede']), desc: 'ควายไม้ไผ่ลงอาคม ทุกครั้งที่เดินจะขวิดศัตรูรอบตัว' },
   },
   jamlaeng: {
     warrior: { name: 'หนุ่มพลองทอง', cost: 3, desc: 'แปลงเป็นวานรเผือก' }, bwarrior: { name: 'วานรเผือก', cost: 3, atk: 2, def: 1, mv: 2, skills: new Set(['dash']), desc: 'ปราดเปรียว เดินได้ 2 ช่อง' },
     archer: { name: 'นางกินรี', cost: 4, desc: 'ยิงธนูไกล 2 ช่อง แปลงเป็นหงส์ทอง' }, barcher: { name: 'หงส์ทอง', cost: 4, atk: 1.5, def: 1, mv: 3, range: 1, skills: new Set(['dash', 'fly']), desc: 'บินข้ามป่าเขาได้ 3 ช่อง' },
     rider: { name: 'พรานเขากวาง', cost: 4, atk: 2, def: 2, mv: 1, skills: new Set(['dash', 'fortify']), desc: 'ตั้งรับด้วยหอก แปลงเป็นกวางทอง' }, brider: { name: 'กวางทอง', cost: 4, atk: 2, def: 1, mv: 3, skills: new Set(['dash', 'escape']), desc: 'วิ่ง 3 ช่อง ตีแล้วเดินหนีได้' },
     defender: { name: 'ยายเต่า', cost: 4, desc: 'แบกกระดองเป็นโล่ แปลงเป็นเต่ายักษ์' }, bdefender: { name: 'เต่าดอกบัว', cost: 4, atk: 1, def: 3.5, mv: 1, skills: new Set(['fortify']), desc: 'กระดองแข็งที่สุดในเกม' },
-    swordsman: { name: 'ชาละวัน', cost: 6, atk: 2.5, desc: 'รูปงามแต่ดุ แปลงเป็นจระเข้' }, bswordsman: { name: 'จระเข้ชาละวัน', cost: 6, atk: 3.5, def: 1.5, mv: 1, skills: new Set(['dash', 'drain']), desc: 'งับแรงแล้วฟื้นเลือดหนึ่งในสามของดาเมจ' },
-    catapult: { name: 'หมองู', cost: 9, atk: 2.5, def: .5, range: 3, skills: new Set(['stiff']), desc: 'เป่าปี่ร่ายมนตร์ไกล 3 ช่อง แปลงเป็นงูจงอาง' }, bcatapult: { name: 'งูจงอาง', cost: 9, atk: 2.5, def: 1, mv: 1, range: 2, skills: new Set(['dash', 'venom']), desc: 'พ่นพิษไกล 2 ช่อง เหยื่อเสียเลือดทุกตา' },
-    knight: { name: 'เจ้าชายสิงห์', cost: 9, atk: 2.5, def: 2, mv: 2, skills: new Set(['dash', 'fortify']), desc: 'ง้าวทองตั้งรับมั่นคง แปลงเป็นราชสีห์' }, bknight: { name: 'ราชสีห์หิมพานต์', cost: 9, atk: 3.5, def: 1, mv: 3, skills: new Set(['dash', 'persist']), desc: 'ฆ่าแล้วตีต่อได้ไม่จำกัด' },
-    giant: { name: 'เจ้าหญิงนาค', hp: 35, atk: 3, def: 4, mv: 1, range: 2, skills: new Set(['super']), desc: 'ร่ายแก้วไกล 2 ช่อง แปลงเป็นพญานาค' }, bgiant: { name: 'พญานาค', hp: 35, atk: 4.5, def: 2.5, mv: 2, range: 1, skills: new Set(['super', 'splash']), desc: 'พุ่งใส่ทั้งกลุ่ม ศัตรูข้างเป้าหมายเจ็บด้วยครึ่งหนึ่ง' },
+    swordsman: { name: 'ชาละวัน', cost: 6, atk: 2.5, desc: 'รูปงามแต่ดุ แปลงเป็นจระเข้' }, bswordsman: { name: 'จระเข้ชาละวัน', cost: 6, atk: 3, def: 1.5, mv: 1, skills: new Set(['dash', 'drain']), desc: 'งับแรงแล้วฟื้นเลือดหนึ่งในสามของดาเมจ' },
+    catapult: { name: 'หมองู', cost: 9, atk: 2.5, def: .5, range: 3, skills: new Set(['stiff']), desc: 'เป่าปี่ร่ายมนตร์ไกล 3 ช่อง แปลงเป็นงูจงอาง' }, bcatapult: { name: 'งูจงอาง', cost: 9, atk: 2, def: 1, mv: 1, range: 2, skills: new Set(['dash', 'venom']), desc: 'พ่นพิษไกล 2 ช่อง เหยื่อเสียเลือดทุกตา' },
+    knight: { name: 'เจ้าชายสิงห์', cost: 9, atk: 2.5, def: 2, mv: 2, skills: new Set(['dash', 'fortify']), desc: 'ง้าวทองตั้งรับมั่นคง แปลงเป็นราชสีห์' }, bknight: { name: 'ราชสีห์หิมพานต์', cost: 9, atk: 3, def: 1, mv: 3, skills: new Set(['dash', 'persist']), desc: 'ฆ่าแล้วตีต่อได้ไม่จำกัด' },
+    giant: { name: 'เจ้าหญิงนาค', hp: 35, atk: 2.5, def: 4, mv: 1, range: 2, skills: new Set(['super']), desc: 'ร่ายแก้วไกล 2 ช่อง แปลงเป็นพญานาค' }, bgiant: { name: 'พญานาค', hp: 35, atk: 4, def: 2.5, mv: 2, range: 1, skills: new Set(['super', 'splash']), desc: 'พุ่งใส่ทั้งกลุ่ม ศัตรูข้างเป้าหมายเจ็บด้วยครึ่งหนึ่ง' },
   },
   kacha: { rider: { name: 'ควาญช้าง' }, knight: { name: 'ขุนช้างศึก' }, giant: { name: 'ยักษ์ทวารบาล' } },
   hemman: { rider: { name: 'ผู้ขี่หมีขาว' }, knight: { name: 'ขุนหมีน้ำแข็ง' }, giant: { name: 'อสูรน้ำแข็ง' } },
@@ -155,7 +157,7 @@ export const SHIPS = {
   raft: B('แพ', 0, 0, 2, 2, 1, ['stiff'], null, 'พาทหารข้ามน้ำ สู้ไม่ได้ ต่อเป็นเรือรบได้เมื่ออยู่ในเขตของเรา'),
   scout: B('เรือสอดแนม', 5, 2, 1, 3, 2, ['dash', 'scout'], 'rafting', 'เร็วและมองไกล ยิงธนูไกล 2 ช่อง แต่เปราะ เหมาะล่าเรือปืนใหญ่'),
   rammer: B('เรือกระแทก', 5, 3, 3, 3, 1, ['dash'], 'ramming', 'หัวเรือเหล็กพุ่งชน อึดและแรง เหมาะไล่เรือสอดแนม'),
-  bomber: B('เรือปืนใหญ่', 15, 4, 2, 2, 3, ['splash', 'stiff'], 'navigation', 'ยิงไกล 3 ช่องโดนรอบเป้าหมาย เดินแล้วยิงไม่ได้ในตาเดียวกัน และสวนกลับไม่ได้'),
+  bomber: B('เรือปืนใหญ่', 15, 3.5, 2, 2, 3, ['splash', 'stiff'], 'navigation', 'ยิงไกล 3 ช่องโดนรอบเป้าหมาย เดินแล้วยิงไม่ได้ในตาเดียวกัน และสวนกลับไม่ได้'),
   jug: B('เรือยักษ์', 0, 4, 4, 2, 1, ['super', 'smash'], null, 'ยักษ์ลงเรือ ทุกครั้งที่แล่นจะกระแทกศัตรูรอบตัว'),
 };
 const fleet = {};
