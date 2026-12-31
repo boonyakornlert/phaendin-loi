@@ -440,7 +440,7 @@ export class View {
           await this.tween(620, k => { const v = 1 - Math.exp(-k * 6) * Math.cos(k * 17); m.scale.set(1 + (1 - v) * .3, Math.max(.02, v), 1 + (1 - v) * .3); }); m.scale.setScalar(1); this.cheer(c.p, c.x, c.y); break;
         }
         case 'level': {
-          const c = cityOf(S, e.city); this.sync(); if (!this.sees(c.x, c.y)) break; const m = this.cities.get(c.id).m; sfx('level'); if (c.p === this.viewer) say(S.players[c.p].tribe + '/level', { chance: .6, gap: 5 }); this.float(c.x, c.y, 'เลเวล ' + e.level, 'gold'); this.burst(c.x, c.y, '#ffd84a', 24, 1); this.smoke(c.x * T, .1, c.y * T, 12, 1.4, '#fff1bf');
+          const c = cityOf(S, e.city); this.sync(); if (!this.sees(c.x, c.y)) break; const m = this.cities.get(c.id).m; sfx('level'); if (c.p === this.viewer) say(S.players[c.p].tribe + '/level', { chance: .8, hold: 2 }); this.float(c.x, c.y, 'เลเวล ' + e.level, 'gold'); this.burst(c.x, c.y, '#ffd84a', 24, 1); this.smoke(c.x * T, .1, c.y * T, 12, 1.4, '#fff1bf');
           await this.tween(560, k => { const v = 1 + .34 * Math.exp(-k * 4) * Math.sin(k * 19); m.scale.set(2 - v > .7 ? 1 / Math.sqrt(v) : 1, v, 1 / Math.sqrt(v)); }); m.scale.setScalar(1); if (c.p === this.viewer) this.cheer(c.p, c.x, c.y); break;
         }
         case 'build': if (e.id === 'burn' && this.sees(e.x, e.y)) { await this.blaze(e.x, e.y, () => this.sync()); break; }
