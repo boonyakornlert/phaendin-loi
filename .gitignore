@@ -1,0 +1,10 @@
+node_modules/
+dist/
+renders/
+audio-samples/
+video/
+game/tools/voices/raw/
+__pycache__/
+*.blend1
+CLAUDE.md
+.claude/

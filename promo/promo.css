@@ -1,0 +1,20 @@
+.promo #over { position: fixed; inset: 0; z-index: 50; overflow: hidden; font-family: Mitr; font-weight: 600; color: #fff; }
+#over > div { position: absolute; }
+.promo.clean :is(.hp, .city) { opacity: 0 !important; }
+.promo .fl.dmg { font-size: 54px; -webkit-text-stroke-width: 9px; } .promo .fl { font-size: 34px; }
+/* cinema bars */
+.promo::before { content: ''; position: fixed; inset: 0; z-index: 40; pointer-events: none; box-shadow: inset 0 62px 0 #050a1c, inset 0 -62px 0 #050a1c; }
+.promo #c { transition: none; } .promo[data-grade=dead] #c { filter: saturate(.95) brightness(.98) contrast(1.08); }
+.promo[data-grade=dead] { background: #0b2030 !important; }
+.promo[data-grade=dead]::after { background: radial-gradient(ellipse at 50% 48%, #2fd49a12 25%, #04202a8c 70%, #03141ce8 100%) !important; z-index: 30; }
+#over .flash, #over .art, #over .shade { inset: 0; } .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shade { background: radial-gradient(ellipse at 50% 50%, #07123866 0%, #0712381a 55%, #071238a0 100%); }
+.logo { left: 50%; top: 88px; --x: -50%; width: 1240px; transform-origin: 50% 45%; filter: drop-shadow(0 26px 40px #06102fb0); } .logo img { width: 100%; display: block; }
+.logo.end { width: 1010px; top: 66px; }
+.tag { left: 50%; --x: -50%; bottom: 112px; font-size: 50px; white-space: nowrap; -webkit-text-stroke: 13px #0d1c55; paint-order: stroke fill; color: #fff3cf; }
+.tribe { width: 780px; bottom: 170px; transform-origin: 50% 60%; text-align: center; filter: drop-shadow(0 18px 26px #06102f90); } .tribe.l { left: 90px; } .tribe.r { right: 90px; }
+.tribe > img { width: 660px; max-height: 400px; object-fit: contain; display: block; margin: 0 auto; }
+.plate { position: relative; width: 620px; margin: 4px auto 0; } .plate img { width: 100%; display: block; } .plate b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 46px; color: #ffe9b0; padding-top: 6px; }
+.head { left: 50%; --x: -50%; width: 900px; bottom: 96px; transform-origin: 50% 50%; filter: drop-shadow(0 16px 24px #06102f90); } .head img { width: 100%; display: block; } .head.dead { width: 1000px; bottom: 78px; filter: drop-shadow(0 0 38px #2dff9a70); }
+.rib { left: 50%; --x: -50%; bottom: 236px; width: 860px; } .rib img, .cta img { width: 100%; display: block; } .rib b { position: absolute; inset: 0 0 30px; display: grid; place-items: center; font-size: 62px; color: #13235f; }
+.cta { left: 50%; --x: -50%; bottom: 88px; width: 470px; } .cta b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 47px; color: #4a2500; }
