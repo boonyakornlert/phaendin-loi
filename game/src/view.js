@@ -1,8 +1,8 @@
 // Three.js presentation of the game state.
 import * as THREE from 'three';
 import { HEAD, COUNTS, DATA, LAYOUT } from './assets.gen.js';
-import { TRIBES, SHIPS, unitDef, isGiant, POWERS } from './rules.js';
-import { at, isWater, boatOf, explored, cityAt, graveAt, fireAt, around, tileOwner, cityIncome, supported, capacity, cityOf, defBonus } from './engine.js';
+import { TRIBES, SHIPS, unitDef, isGiant, POWERS, ACTIONS } from './rules.js';
+import { at, isWater, boatOf, explored, cityAt, graveAt, fireAt, around, tileOwner, cityIncome, supported, capacity, cityOf, defBonus, besieged, tileActions } from './engine.js';
 import { sfx, say, setPlace } from './audio.js';
 import { Ground, borders, seams } from './map.js';
 import { Clouds, puffGeo } from './clouds.js';
@@ -17,6 +17,9 @@ const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: tru
 const dim = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: 0xb9bdd2 });
 const ghostly = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: .55 });
 
+/** soft light lying on the ground */
+const glowMat = ok => memo('gm' + ok, () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 62); g.addColorStop(0, ok ? 'rgba(255,240,130,.8)' : 'rgba(255,255,255,.3)'); g.addColorStop(.75, ok ? 'rgba(255,190,30,.42)' : 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,190,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (const [w, s] of ok ? [[15, 'rgba(190,90,0,.55)'], [9, '#ffc21f'], [4, '#fffbe0']] : [[5, 'rgba(255,255,255,.5)']]) { x.lineWidth = w; x.strokeStyle = s; x.beginPath(); x.roundRect(17, 17, 94, 94, 16); x.stroke(); } const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: m, transparent: true, depthWrite: false, toneMapped: false }); });
 /** list of [part, matrix] -> one geometry */
 function merge(list) {
   let nv = 0, ni = 0; for (const [p] of list) { nv += p[3]; ni += p[5]; }
@@ -116,7 +119,7 @@ export function icon(kind, a, b, size = 144) {
 
 // ------------------------------------------------------------ the board
 const tmp = new THREE.Object3D(), color = new THREE.Color(), hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const PACE = .78;          // below 1 slows every animation
+const PACE = 1.15;         // below 1 slows every animation; .78 felt slow to the owner once turns grew long
 const a1 = b => b.userData[3] * 9;
 const ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
@@ -228,6 +231,10 @@ export class View {
     this.inst(box, memo('m3', () => new THREE.MeshBasicMaterial({ color: 0x14301c, transparent: true, opacity: .13, depthWrite: false })), seams(S, (x, y) => this.sees(x, y)), false);
     for (const k in B) this.inst(k.startsWith('port_') ? tinted('port', k.slice(5)) : envGeo(k), mat, B[k]);
     this.fires = []; for (const f of S.fires || []) if (this.sees(f.x, f.y)) for (let i = 0; i < 4; i++) { const m = flame(1, true), a = i * 1.7 + hash(f.x, f.y) * 6, r = .5 + (i % 2) * .22; m.position.set(f.x * T + Math.cos(a) * r, at(S, f.x, f.y).t === 'mountain' ? .5 : 0, f.y * T + Math.sin(a) * r); m.userData.k = (.7 + (i * 7 % 4) * .13) * (f.t > 1 ? 1 : .68); this.board.add(m); this.fires.push(m); }
+    // resources we know how to use shine: gold when there are stars for it, faint when not yet
+    this.shine = []; if (me && this.viewer >= 0 && !S.over) for (const t of S.tiles) if (t.res && !t.b && tileOwner(S, t) === this.viewer) { const a = tileActions(S, this.viewer, t.x, t.y).find(q => ACTIONS[q.id].res === t.res); if (!a) continue; const m = new THREE.Mesh(memo('gl', () => new THREE.PlaneGeometry(2.5, 2.5).rotateX(-Math.PI / 2)), glowMat(a.ok)); m.position.set(t.x * T, isWater(t) ? -.26 : .07, t.y * T); m.renderOrder = 4; this.board.add(m); this.shine.push(m); if (a.ok) { const s = new THREE.Mesh(memo('gs', () => new THREE.OctahedronGeometry(.17, 0).scale(1, 1.5, 1)), memo('gsm', () => new THREE.MeshBasicMaterial({ color: '#ffe45c', toneMapped: false }))); s.add(new THREE.Mesh(memo('gs2', () => new THREE.OctahedronGeometry(.235, 0).scale(1, 1.42, 1)), memo('gsm2', () => new THREE.MeshBasicMaterial({ color: '#7a3a00', side: THREE.BackSide, toneMapped: false })))); s.position.set(t.x * T, 1.3, t.y * T); s.userData.y = t.t === 'mountain' ? 2.7 : t.t === 'forest' ? 1.9 : 1.25; this.board.add(s); this.shine.push(s); } }
+    // an enemy stands in this city: it burns until the city falls or he is driven out
+    this.siege = S.cities.filter(c => this.sees(c.x, c.y) && besieged(S, c)); for (const c of this.siege) for (const [x, z, k, y] of [[-.62, .1, 1.25, .1], [-.1, -.55, 1.5, .25], [.05, .25, 1.05, .5], [.62, -.45, 1.2, .1], [-.45, .75, 1, .05], [.75, .3, .8, .05]]) { const m = flame(1); m.position.set(c.x * T + x, y, c.y * T + z); m.userData.k = k; this.board.add(m); this.fires.push(m); }
     this.clouds.update(n, (x, y) => this.sees(x, y));
   }
   spot(u) {
@@ -272,7 +279,7 @@ export class View {
       if (o.k !== k) { o.k = k; o.m.geometry = cityGeo(tribe, c.level, c.capital, c.wall); }
       o.m.visible = this.sees(c.x, c.y);
       const n = supported(S, c), cap = capacity(c), bars = Array.from({ length: c.level + 1 }, (_, i) => `<u class="${i < c.pop ? 'on' : ''}">${i < n ? '•' : ''}</u>`).join('');
-      const html = `<span>${c.capital ? '<i class="g g-crown"></i>' : ''}${c.name}<em><i class="g g-star"></i>${cityIncome(S, c)}</em></span><p>${bars}</p>`;
+      o.el.classList.toggle('siege', besieged(S, c)); const html = `<span>${c.capital ? '<i class="g g-crown"></i>' : ''}${c.name}<em><i class="g g-star"></i>${cityIncome(S, c)}</em></span><p>${bars}</p>`;
       o.el.style.setProperty('--c', TRIBES[tribe].color); if (o.html !== html) o.el.innerHTML = o.html = html;
     }
   }
@@ -376,7 +383,7 @@ export class View {
             this.face(o, sp.x - a.x, sp.z - a.z); if (was && wet) await this.sail(o, sp, i - 1, last); else { if (!wet) this.rig(o, null); await this.hop(o, sp, { i: i - 1, s: sp.s, last, wet }); if (wet) { sfx('splash', { pan: this.pan01(a) }); this.rig(o, u ? boatOf(S, u) : 'raft'); this.smoke(sp.x, -.2, sp.z, 12, .8, '#d8f6ff'); } }
             this.at0 = p[i]; if (!this.sees(...p[i])) o.g.visible = false;
           }
-          this.turnTo(o, .62); break;
+          this.turnTo(o, .62); if (u && S.cities.some(c => c.x === u.x && c.y === u.y && c.p !== u.p)) { sfx('burn', { pan: this.pan01(o.g.position) }); this.sync(); this.float(u.x, u.y, 'ไฟไหม้เมือง!', 'dmg'); } break;
         }
         case 'attack': {
           const d = this.units.get(e.d); if (!o || !d || !(o.g.visible || d.g.visible)) break;
@@ -508,6 +515,8 @@ export class View {
       if (o.g.visible) { const p = o.g.position, [x, y] = this.screen(p.x, p.y + o.tall * o.g.scale.x + .12, p.z); o.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; o.el.style.display = ''; } else o.el.style.display = 'none';
     }
     (this.fires || []).forEach((m, i) => { const w = Math.sin(t * 9 + i * 2.1), k = m.userData.k; m.scale.set(k * (1 + w * .08), k * (1.15 + w * .22), k * (1 + w * .08)); m.rotation.y = t * .8 + i; });
+    glowMat(true).opacity = .72 + Math.sin(t * 2.6) * .28; for (const m of this.shine || []) if (m.userData.y) { m.position.y = m.userData.y + Math.sin(t * 2.6 + m.position.x) * .1; m.rotation.y = t * 1.8; }
+    if (this.siege?.length && (this.puff = (this.puff || 0) - dt) < 0) { this.puff = .45; for (const c of this.siege) this.smoke(c.x * T + Math.sin(t * 3) * .4, 1.3, c.y * T + Math.cos(t * 2) * .4, 3, .45, '#54505a'); }
     for (const [id, o] of this.cities) { if (!o.m.visible) { o.el.style.display = 'none'; continue; } const [x, y] = this.screen(o.m.position.x + T * .5, 0, o.m.position.z + T * .5); o.el.style.display = ''; o.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-30%)`; }
     for (const e of this.labels.querySelectorAll('.pv')) { const [x, y] = this.screen(e.dataset.x * T, 2.5, e.dataset.y * T); e.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
     for (const [id, e] of this.floats || []) { const o = this.units.get(id); if (!o) { e.style.display = 'none'; continue; } const p = o.g.position, [x, y] = this.screen(p.x, p.y + o.tall * o.g.scale.x + .12, p.z); e.style.transform = `translate(${x}px,${y - 26 - Math.abs(Math.sin(t * 3.2)) * 9}px) translate(-50%,-100%)`; }

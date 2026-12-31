@@ -43,11 +43,11 @@ async function endTurn() {
 async function follow() {
   const my = run; busy = true; let ev, ctx = {}, who = -1, check;
   while (!S.over && S.cur !== me) {
-    if (who !== S.cur) { who = S.cur; ctx = {}; $('#who').innerHTML = `<img src="${icon('head', S.players[who].tribe)}">${nameOf(who)}กำลังเดิน`; $('#who').classList.add('on'); paint(); await sleep((S.units.some(u => u.p === who && explored(S, me, u.x, u.y)) ? 420 : 160) / view.speed); }
+    if (who !== S.cur) { who = S.cur; ctx = {}; $('#who').innerHTML = `<img src="${icon('head', S.players[who].tribe)}">${nameOf(who)}กำลังเดิน`; $('#who').classList.add('on'); paint(); await sleep((S.units.some(u => u.p === who && explored(S, me, u.x, u.y)) ? 200 : 60) / view.speed); }
     const cur = S.cur; let next; if (net) { const m = await net.next(); if (my !== run || !m) return; S.rng = m.r; next = m.a; if (m.h !== undefined) check = m.h; } else next = aiStep(S, ctx); if (pace) view.speed = pace(next); ev = apply(S, next); if (S.cur !== cur) ctx = {}; if (check !== undefined) { if (check !== print(S)) { console.warn('out of step'); if (net.resync) return net.resync(); } check = undefined; }
     const shown = ev.some(e => ['move', 'attack', 'capture', 'die', 'haunt', 'shift', 'power', 'guard', 'ready', 'spawn', 'level', 'build', 'hurt', 'heal', 'soul', 'out', 'turn', 'text', 'grave', 'crush', 'sick', 'rot', 'split', 'join', 'fire', 'ship'].includes(e.e));
     if (shown) await view.play(ev); if (my !== run) return;
-    if (ev.some(e => e.e === 'move' && e.path.some(([x, y]) => explored(S, me, x, y)) || ['attack', 'capture', 'spawn', 'haunt', 'power'].includes(e.e) && watched(e))) { await sleep(240 / view.speed); if (my !== run) return; }
+    if (ev.some(e => e.e === 'move' && e.path.some(([x, y]) => explored(S, me, x, y)) || ['attack', 'capture', 'spawn', 'haunt', 'power'].includes(e.e) && watched(e))) { await sleep(90 / view.speed); if (my !== run) return; }
     for (const e of ev) if (e.e === 'out') { toast(e.p === me ? 'อาณาจักรของคุณล่มสลายแล้ว ดูเพื่อนเล่นต่อได้' : `${nameOf(e.p)}ล่มสลายแล้ว`); if (e.p === me) { view.viewer = -1; view.sync(); sfx('lose'); } }
   }
   $('#who').classList.remove('on'); busy = false; if (S.over) return gameOver();

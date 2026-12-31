@@ -10,7 +10,7 @@ import { TRIBE_IDS } from '../src/rules.js';
   const S = newGame({ size: 11, tribes: ['kacha', 'hemman'], seed: 7 });
   const [a, b] = S.units; b.x = a.x + 1; b.y = a.y; S.cities = S.cities.filter(c => c.p === 0); S.tiles.forEach(t => { t.owner = -1; t.t = 'field'; });
   S.players.forEach(p => p.seen.fill(1));
-  assert.deepEqual(preview(S, a, b), { dmg: 5, back: 5, kill: false, dies: false });           // warrior v warrior, known value
+  assert.deepEqual(preview(S, a, b), { dmg: 5, back: 4, kill: false, dies: false });           // warrior v warrior, known value; striking back is 80% of the original's 5
   b.haunt = true; assert.ok(preview(S, a, b).dmg > 5); b.haunt = false;
   b.hp = 3; assert.equal(preview(S, a, b).kill, true); assert.equal(preview(S, a, b).back, 0);
   assert.equal([...moves(S, a).keys()].some(k => k === b.y * S.size + b.x), false);              // cannot walk into an enemy

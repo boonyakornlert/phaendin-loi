@@ -96,18 +96,20 @@ export function newGame({ size = 14, tribes = ['kacha', 'hemman'], human = 0, mo
     else if (t.t === 'mountain') t.res = q < (inn ? .75 : .25) * (r.metal || 1) ? 'metal' : null;
     else t.res = q < .5 ? 'fish' : null;
   }
-  // every capital gets a fair opening
+  // every capital gets a fair and generous opening: three fruit, three animals, and two of whatever its first technology works on
   for (const c of caps) {
     const ring = [...around(S, c.x, c.y)], count = k => ring.filter(t => t.res === k).length;
-    for (const [res, terrain] of [['fruit', 'field'], ['animal', 'forest']]) {
+    for (const [res, terrain, want] of [['fruit', 'field', 3], ['animal', 'forest', 3]]) {
       let guard = 0;
-      while (count(res) < 2 && guard++ < 30) {
+      while (count(res) < want && guard++ < 30) {
         const t = pick(S, ring.filter(q => (!q.res || q.res === 'crop') && q.t !== 'mountain' || guard > 20 && q.res !== 'fruit' && q.res !== 'animal'));
         if (!t) break;
         t.t = terrain; t.res = res;
       }
     }
   }
+  // the first technology of a tribe is useful from the first turn on, just outside the ring
+  caps.forEach((c, i) => { const [res, terrain] = { climbing: ['metal', 'mountain'], organization: ['crop', 'field'] }[TRIBES[S.players[i].tribe].tech] || ['crop', 'field'], out = [...around(S, c.x, c.y, 2)].filter(t => cheb(t, c) === 2 && !isWater(t) && !t.village); let n = out.filter(t => t.res === res).length; for (const t of out.filter(t => !t.res)) { if (n >= 2) break; if (rand(S) < .5) continue; t.t = terrain; t.res = res; n++; } });
   // ruins
   let ruins = Math.max(3, Math.round(n * n / 42));
   for (const [, t] of order) {
@@ -298,7 +300,7 @@ export function preview(S, a, d, ax = a.x, ay = a.y) {
   const A = def(S, { ...a, x: ax, y: ay }), D = def(S, d), k = spirit(S, a, ax, ay), atk = A.atk * k, af = atk * a.hp / a.max, df = D.def * d.hp / d.max * defBonus(S, d), tot = af + df;
   const dmg = Math.round(af / tot * atk * 4.5), kill = dmg >= d.hp;
   const reach = cheb({ x: ax, y: ay }, d) <= D.range && explored(S, d.p, ax, ay) && !D.skills.has('stiff');
-  const back = kill || !reach ? 0 : Math.round(df / tot * D.def * 4.5);
+  const back = kill || !reach ? 0 : Math.round(df / tot * D.def * 4.5 * (d.type === 'defender' || d.type === 'bdefender' ? .5 : .8));      // striking back is weaker than in the original, for shield bearers most of all (owner, 2026-12-31)
   return { dmg, back, kill, dies: back >= a.hp };
 }
 

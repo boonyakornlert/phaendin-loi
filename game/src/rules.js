@@ -82,7 +82,7 @@ export const UNITS = {
   warrior: U('นักรบ', 2, 10, 2, 2, 1, 1, ['dash', 'fortify'], null, 'ทหารพื้นฐาน ราคาถูก'),
   archer: U('พลธนู', 3, 10, 2, 1, 1, 2, ['dash', 'fortify'], 'archery', 'ยิงไกล 2 ช่อง'),
   rider: U('ทหารม้า', 3, 10, 2, 1, 2, 1, ['dash', 'escape', 'fortify'], 'riding', 'ตีแล้วเดินหนีได้'),
-  defender: U('พลโล่', 3, 15, 1, 3, 1, 1, ['fortify'], 'strategy', 'ตัวรับ เลือดและป้องกันสูง'),
+  defender: U('พลโล่', 3, 15, 1, 2.5, 1, 1, ['fortify'], 'strategy', 'ตัวรับ เลือดและป้องกันสูง แต่สวนกลับเบา'),
   swordsman: U('จอมดาบ', 5, 15, 3, 3, 1, 1, ['dash'], 'smithery', 'แกร่งทั้งรุกและรับ'),
   catapult: U('เครื่องยิงหิน', 8, 10, 4, 0, 1, 3, ['stiff'], 'mathematics', 'ยิงไกล 3 ช่อง แต่ป้องกันตัวไม่ได้'),
   knight: U('อัศวิน', 8, 10, 3.5, 1, 3, 1, ['dash', 'persist', 'fortify'], 'chivalry', 'ฆ่าแล้วตีต่อได้ไม่จำกัด'),
@@ -133,7 +133,7 @@ const SPECIAL = {
     warrior: { name: 'หนุ่มพลองทอง', cost: 3, desc: 'แปลงเป็นวานรเผือก' }, bwarrior: { name: 'วานรเผือก', cost: 3, atk: 2, def: 1, mv: 2, skills: new Set(['dash']), desc: 'ปราดเปรียว เดินได้ 2 ช่อง' },
     archer: { name: 'นางกินรี', cost: 4, desc: 'ยิงธนูไกล 2 ช่อง แปลงเป็นหงส์ทอง' }, barcher: { name: 'หงส์ทอง', cost: 4, atk: 1.5, def: 1, mv: 3, range: 1, skills: new Set(['dash', 'fly']), desc: 'บินข้ามป่าเขาได้ 3 ช่อง' },
     rider: { name: 'พรานเขากวาง', cost: 4, atk: 2, def: 2, mv: 1, skills: new Set(['dash', 'fortify']), desc: 'ตั้งรับด้วยหอก แปลงเป็นกวางทอง' }, brider: { name: 'กวางทอง', cost: 4, atk: 2, def: 1, mv: 3, skills: new Set(['dash', 'escape']), desc: 'วิ่ง 3 ช่อง ตีแล้วเดินหนีได้' },
-    defender: { name: 'ยายเต่า', cost: 4, desc: 'แบกกระดองเป็นโล่ แปลงเป็นเต่ายักษ์' }, bdefender: { name: 'เต่าดอกบัว', cost: 4, atk: 1, def: 4.5, mv: 1, skills: new Set(['fortify']), desc: 'กระดองแข็งที่สุดในเกม' },
+    defender: { name: 'ยายเต่า', cost: 4, desc: 'แบกกระดองเป็นโล่ แปลงเป็นเต่ายักษ์' }, bdefender: { name: 'เต่าดอกบัว', cost: 4, atk: 1, def: 3.5, mv: 1, skills: new Set(['fortify']), desc: 'กระดองแข็งที่สุดในเกม' },
     swordsman: { name: 'ชาละวัน', cost: 6, atk: 2.5, desc: 'รูปงามแต่ดุ แปลงเป็นจระเข้' }, bswordsman: { name: 'จระเข้ชาละวัน', cost: 6, atk: 3.5, def: 1.5, mv: 1, skills: new Set(['dash', 'drain']), desc: 'งับแรงแล้วฟื้นเลือดหนึ่งในสามของดาเมจ' },
     catapult: { name: 'หมองู', cost: 9, atk: 2.5, def: .5, range: 3, skills: new Set(['stiff']), desc: 'เป่าปี่ร่ายมนตร์ไกล 3 ช่อง แปลงเป็นงูจงอาง' }, bcatapult: { name: 'งูจงอาง', cost: 9, atk: 2.5, def: 1, mv: 1, range: 2, skills: new Set(['dash', 'venom']), desc: 'พ่นพิษไกล 2 ช่อง เหยื่อเสียเลือดทุกตา' },
     knight: { name: 'เจ้าชายสิงห์', cost: 9, atk: 2.5, def: 2, mv: 2, skills: new Set(['dash', 'fortify']), desc: 'ง้าวทองตั้งรับมั่นคง แปลงเป็นราชสีห์' }, bknight: { name: 'ราชสีห์หิมพานต์', cost: 9, atk: 3.5, def: 1, mv: 3, skills: new Set(['dash', 'persist']), desc: 'ฆ่าแล้วตีต่อได้ไม่จำกัด' },
@@ -220,7 +220,8 @@ export const REWARDS = {
   4: [['growth', 'ประชากร +3', 'เมืองโตเร็วขึ้นทันที'], ['border', 'ขยายเขตแดน', 'อาณาเขตกว้างขึ้นเป็น 2 ช่อง']],
   5: [['park', 'สวนหลวง', '+1 ดาวทุกตา และ +250 แต้ม'], ['giant', 'ยักษ์', 'เรียกสุดยอดนักรบมาประจำเมือง']],
 };
-// stars per turn on top of what a human capital earns, as in the original (1 / 2 / 3 / 5 per capital)
-export const DIFF = { easy: { name: 'ง่าย', bonus: -1 }, normal: { name: 'ปกติ', bonus: 0 }, hard: { name: 'ยาก', bonus: 1 }, crazy: { name: 'โหด', bonus: 3 } };
+// stars per turn on top of what a human capital earns. Hard and crazy follow the original; easy and normal were made gentler
+// for the owner, 2026-12-31. slip: how often a bot unit lets a chance to attack go by
+export const DIFF = { easy: { name: 'ง่าย', bonus: -2, slip: .45 }, normal: { name: 'ปกติ', bonus: -1, slip: .15 }, hard: { name: 'ยาก', bonus: 1 }, crazy: { name: 'โหด', bonus: 3 } };
 export const MAP_SIZE = { 1: 11, 2: 14, 3: 16, 4: 18 };      // by number of opponents
 export const SOUL_MAX = 12, SUMMON_COST = 3, HAUNT_COST = 2, SPIRIT_LIFE = 4, FIRE_TURNS = 2, FIRE_DMG = 2;

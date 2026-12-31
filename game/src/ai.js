@@ -1,5 +1,5 @@
 // Bot: returns one action at a time so the view can animate between them.
-import { TECHS, TECH_IDS, REWARDS, HAUNT_COST, SUMMON_COST, TWIN, unitDef } from './rules.js';
+import { TECHS, TECH_IDS, REWARDS, HAUNT_COST, SUMMON_COST, TWIN, unitDef, DIFF } from './rules.js';
 import { at, around, cheb, cityAt, unitAt, citiesOf, unitsOf, def, defBonus, fireAt, explored, has, isWater, moves, targets, preview, tileActions, trainables, unitActions, shipOptions, boatOf, base, powerOn,
   hauntTargets, techCost, techOpen, tileOwner, supported, capacity, income, rand, score } from './engine.js';
 
@@ -76,7 +76,7 @@ function unitStep(S, u, ctx) {
   }
   if (acts.includes('split') && u.hp > u.max * .4 && ctx.enemies.some(e => { const q = cheb(e, u); return q <= 5 && (q > 1 || !best || best.k === 'attack'); })) return { k: 'split', u: u.id };
   if (acts.includes('join') && !best && (u.hp < u.max * .5 || !ctx.enemies.some(e => cheb(e, u) <= 6))) return { k: 'join', u: u.id };
-  if (best) return best;
+  if (best && !(S.players.some(q => q.human) && !P.human && DIFF[S.diff].slip && rand(S) < DIFF[S.diff].slip)) return best; if (best) return null;
   if (guard) return acts.includes('heal') ? { k: 'heal', u: u.id } : null;
   if (acts.includes('heal') && u.hp < u.max * .5) return { k: 'heal', u: u.id };
   if (!mv.size) return null;
