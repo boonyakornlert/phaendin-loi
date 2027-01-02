@@ -56,6 +56,22 @@ import { TRIBE_IDS } from '../src/rules.js';
   { const [S, u, [v]] = Y('swordsman', [[1, 'defender', 1, 0]]); const d = PV(S, u, v).dmg; u.mv = false; assert.ok(PV(S, u, v).dmg < d); }
   { const [S, u, [v]] = Y('catapult', [[1, 'defender', 2, 0]]); const x = v.x; AP(S, { k: 'attack', u: u.id, d: v.id }); assert.equal(v.x, x + 1); }
   { const [S, u, [v], put] = Y('warrior', [[1, 'swordsman', 1, 0]]); const d = PV(S, v, u).dmg; put(0, 'defender', 0, 1); assert.ok(PV(S, v, u).dmg < d); }
+  // the beast hunters: catching, growing, and one check for every skill
+  const H = (type, others, o = {}) => { const [S, put] = mk('phran'), u = put(0, type, 0, 0, o), L = others.map(q => put(...q)); S.wild = []; return [S, u, L, put]; }, pw = (S, u, d) => AP(S, { k: 'power', u: u.id, d: d?.id }), pass = S => { AP(S, { k: 'end' }); S.players.forEach(p => (p.pending = [])); };
+  { const S = NG({ size: 14, tribes: ['phran', 'hemman'], seed: 3 }), c = S.cities.find(q => q.p === 0); assert.equal(S.wild.filter(w => w.type === 'eclipse').length, 1); assert.ok(S.wild.filter(w => CH(w, c) <= 4).length >= 2); assert.ok(!NG({ size: 14, tribes: ['kacha', 'hemman'], seed: 3 }).wild); }
+  { const [S, u, , put] = H('warrior', []); const w = { id: S.nextId++, type: 'kcrag', p: -1, x: u.x + 1, y: u.y, hp: 10, max: 10, kills: 0 }; S.wild.push(w); assert.ok(!UA(S, u).includes('catch')); assert.ok(![...MV(S, u).keys()].includes(w.y * S.size + w.x)); const r = PV(S, u, w); AP(S, { k: 'attack', u: u.id, d: w.id }); assert.equal(w.hp, 10 - r.dmg); assert.ok(w.hp <= 5 && u.hp < 10);
+    const v = put(0, 'warrior', 1, 1); assert.ok(UA(S, v).includes('catch')); AP(S, { k: 'catch', u: v.id }); const b = S.units.find(q => q.type === 'kcrag'); assert.ok(b && b.p === 0 && !S.wild.length && !v.at); for (let i = 0; i < 3; i++) { assert.equal(b.type, 'kcrag'); pass(S); pass(S); } assert.equal(b.type, 'gcrag'); assert.equal(b.max, 20); }
+  { const [S, u, [v]] = H('kcat', [[1, 'warrior', 1, 0, { hp: 1 }]]); AP(S, { k: 'attack', u: u.id, d: v.id }); assert.equal(u.type, 'gcat'); }
+  { const [S, put] = mk('hemman'), u = put(0, 'giant', 0, 0), w = { id: 900, type: 'kcat', p: -1, x: u.x + 1, y: u.y, hp: 3, max: 10, kills: 0 }; S.wild = [w]; const n = S.players[0].stars; assert.ok(!UA(S, u).includes('catch')); AP(S, { k: 'attack', u: u.id, d: w.id }); assert.equal(S.players[0].stars, n + 3); assert.equal(S.wild.length, 0); }
+  { const [S, u, [a, b]] = H('gcrag', [[1, 'swordsman', 1, 0], [1, 'swordsman', 3, 0]]); const y = a.y; pw(S, u, a); assert.deepEqual([a.hp, b.hp], [10, 10]); assert.notEqual(a.y, y); assert.equal(S.rocks.length, 3); u.mv = true; assert.ok(![...MV(S, u).keys()].includes(u.y * S.size + u.x + 1)); for (let i = 0; i < 4; i++) pass(S); assert.equal(S.rocks.length, 0); }
+  { const [S, u, [a, b]] = H('gwhale', [[1, 'swordsman', 2, 0], [1, 'swordsman', 2, 3]]); pw(S, u, a); assert.deepEqual([a.hp, b.hp], [10, 11]); assert.equal(CH(a, b), 1); }
+  { const [S, u, [a]] = H('gcat', [[1, 'warrior', 3, 0]]); pw(S, u); const F = S.units.filter(q => q.fake); assert.equal(F.length, 2); assert.ok(u.at); S.cur = 1; a.x = F[0].x; a.y = F[0].y + (S.units.some(q => q !== a && q.x === F[0].x && q.y === F[0].y + 1) ? -1 : 1); if (!S.units.some(q => q !== a && q.x === a.x && q.y === a.y)) { a.at = true; AP(S, { k: 'attack', u: a.id, d: F[0].id }); assert.ok(!S.units.includes(F[0]) && a.hp === 10 && !a.at); } S.cur = 0; AP(S, { k: 'end' }); S.cur = 1; u.hp = 1; }
+  { const [S, u, [a, b]] = H('gforge', [[1, 'swordsman', 0, 1], [1, 'swordsman', 0, 3]]); pw(S, u, b); assert.deepEqual([a.hp, b.hp], [10, 10]); assert.equal(S.fires.filter(f => f.lava).length, 3); pass(S); assert.equal(a.hp, 8); }
+  { const [S, u, [a, b]] = H('ggrove', [[1, 'warrior', 2, 2], [0, 'warrior', 1, 0, { hp: 3 }]]); pw(S, u); assert.ok(a.haunt); assert.equal(b.hp, 7); pass(S); assert.ok(!a.mv); }
+  { const [S, u, [a, b, c, d]] = H('eclipse', [[1, 'giant', 2, 0], [1, 'warrior', 3, 0], [1, 'swordsman', 1, 1], [0, 'warrior', 2, 1]]); const at0 = [a.x, a.y], n = S.units.length; pw(S, u, a); assert.equal(S.units.length, n - 3); assert.equal(S.belly[0].units.length, 3); assert.ok(S.units.includes(d)); assert.equal(a.hp, 36); d.mv = true; assert.ok(![...MV(S, d).keys()].includes(at0[1] * S.size + at0[0])); pass(S); pass(S); assert.equal(a.hp, 32); pass(S); pass(S); assert.equal(a.hp, 28); assert.ok(S.units.includes(a) && S.units.includes(c) && !S.units.includes(b) && !S.belly.length); assert.deepEqual([a.x, a.y], at0); assert.equal(c.hp, 3); }
+  { const [S, u, [a, k]] = H('eclipse', [[1, 'giant', 2, 0], [1, 'giant', 0, 1]], { hp: 1 }); pw(S, u, a); assert.ok(!S.units.includes(a)); AP(S, { k: 'end' }); AP(S, { k: 'attack', u: k.id, d: u.id }); assert.ok(!S.units.includes(u) && S.units.includes(a) && !S.belly.length); }      // kill it and everyone walks free
+  { const [S, u, [a, b]] = H('giant', [[1, 'swordsman', 3, 0], [1, 'swordsman', 0, 3]]); pw(S, u, a); assert.deepEqual([a.hp, b.hp], [9, 9]); assert.equal(CH(a, b), 1); }
+  { const [S, u, [a]] = H('catapult', [[0, 'gcat', 1, 0, { mv: false, at: false }]]); pw(S, u); assert.ok(a.mv && a.at && !u.at); }
   { const [S, put] = mk('jamlaeng'), u = put(0, 'bwarrior', 0, 0); assert.ok(!UA(S, u).includes('power')); AP(S, { k: 'move', u: u.id, x: u.x + 1, y: u.y }); assert.ok(UA(S, u).includes('power')); AP(S, { k: 'power', u: u.id }); assert.ok(u.mv && u.at); assert.ok(!UA(S, u).includes('power')); }
 }
 
@@ -99,7 +115,7 @@ import { TRIBE_IDS } from '../src/rules.js';
   { const [S, u, v] = sea('rammer', 'raft', 1); v.hp = 1; apply(S, { k: 'attack', u: u.id, d: v.id }); assert.equal(u.x, v.x); const t = at(S, u.x, u.y); assert.ok(isWater(t)); }
 }
 function c0(S) { return S.tiles.find(t => t.x === 0 && !S.units.some(u => u.x === 0 && u.y === t.y) && !isWater(t)).y; }
-let burns = 0, ships = {}, ports = 0, seafights = 0;
+let caught = 0; const used = {}; let burns = 0, ships = {}, ports = 0, seafights = 0;
 
 function check(S, a) {
   if (a.k === 'tile' && a.id === 'burn') burns++; if (a.k === 'tile' && a.id === 'port') ports++; if (a.k === 'ship') ships[a.id] = (ships[a.id] || 0) + 1;
@@ -111,6 +127,7 @@ function check(S, a) {
     assert.ok(!isWater(t) || P.techs.includes('fishing'), 'unit on water without ports'); assert.ok(t.t !== 'ocean' || P.techs.includes('rafting'), 'deep sea without sails'); assert.ok(isWater(t) || !u.boat, 'ship on land');
     assert.ok(explored(S, u.p, u.x, u.y), 'unit in own fog');
   }
+  for (const w of S.wild || []) { const k = w.y * S.size + w.x; assert.ok(!pos.has(k), 'beast and unit on a tile after ' + JSON.stringify(a)); pos.add(k); assert.ok(w.hp > 0 && w.p === -1); } for (const b of S.belly || []) for (const [x, y] of b.tiles) assert.ok(!pos.has(y * S.size + x), 'someone stands in the hole after ' + JSON.stringify(a)); for (const r of S.rocks || []) assert.ok(!pos.has(r.y * S.size + r.x), 'someone inside a rock after ' + JSON.stringify(a)); if (a.k === 'catch') caught++; if (a.k === 'power' && a.u) { const u = S.units.find(q => q.id === a.u); if (u && S.players[u.p].tribe === 'phran') used[u.type] = (used[u.type] || 0) + 1; }
   for (const p of S.players) { assert.ok(Number.isInteger(p.stars) && p.stars >= 0, 'stars ' + p.stars); assert.ok(p.souls >= 0 && p.souls <= 12); assert.equal(p.alive, citiesOf(S, p.id).length > 0); }
   for (const c of S.cities) { assert.ok(c.pop <= c.level, 'unspent population'); assert.ok(supported(S, c) <= capacity(c) + 2, 'over capacity'); }
 }
@@ -133,4 +150,4 @@ for (let g = 0; g < N; g++) {
   if (S.over) { const w = S.players[S.over.winner].tribe; wins[w] = (wins[w] || 0) + 1; turns.push(S.over.turn); if (mode === 'conquest') conquest++; } else stale++;
   assert.deepEqual(JSON.parse(JSON.stringify(S)), S);                                             // save game round trip
 }
-console.log(JSON.stringify({ games: N, ports, ships, seafights, burns, splits, joins, acts, ms: Date.now() - t0, conquest, stale, avgTurns: Math.round(turns.reduce((a, b) => a + b, 0) / turns.length), wins, played }));
+console.log(JSON.stringify({ games: N, ports, ships, seafights, burns, splits, joins, caught, used, acts, ms: Date.now() - t0, conquest, stale, avgTurns: Math.round(turns.reduce((a, b) => a + b, 0) / turns.length), wins, played }));

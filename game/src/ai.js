@@ -1,6 +1,6 @@
 // Bot: returns one action at a time so the view can animate between them.
-import { TECHS, TECH_IDS, rewardsFor, powerId, isGiant, HAUNT_COST, SUMMON_COST, TWIN, unitDef, DIFF } from './rules.js';
-import { at, around, cheb, cityAt, unitAt, citiesOf, unitsOf, def, defBonus, fireAt, explored, has, isWater, moves, targets, preview, tileActions, trainables, unitActions, shipOptions, boatOf, base, powerOn, sealAt, zoneOf,
+import { TECHS, TECH_IDS, rewardsFor, powerId, isGiant, HAUNT_COST, SUMMON_COST, TWIN, unitDef, DIFF, isBeast, LEGEND } from './rules.js';
+import { at, around, cheb, cityAt, unitAt, citiesOf, unitsOf, def, defBonus, fireAt, explored, has, isWater, moves, targets, preview, tileActions, trainables, unitActions, shipOptions, boatOf, base, powerOn, sealAt, zoneOf, ray, biteOf, pack, packMax, catchable,
   hauntTargets, techCost, techOpen, tileOwner, supported, capacity, income, rand, score } from './engine.js';
 
 const foes = (S, p) => S.units.filter(u => u.p !== p && explored(S, p, u.x, u.y));
@@ -32,6 +32,7 @@ function unitStep(S, u, ctx) {
   const p = u.p, n = S.size, D = def(S, u), acts = unitActions(S, u), P = S.players[p];
   if (acts.includes('promote') && (u.hp < u.max - 2 || !ctx.enemies.length)) return { k: 'promote', u: u.id };
   if (acts.includes('capture')) return { k: 'capture', u: u.id };
+  if (acts.includes('catch')) return { k: 'catch', u: u.id, d: catchable(S, u).sort((a, b) => base(S, b).cost - base(S, a).cost || a.id - b.id)[0].id };
   if (acts.includes('ruin')) return { k: 'ruin', u: u.id };
   if (acts.includes('shift')) {      // attack and travel in the body that is better at it, wait for the enemy in the sturdier one
     const O = unitDef(TWIN[u.type], P.tribe), near = ctx.enemies.map(e => cheb(e, u)), min = Math.min(99, ...near), reach = q => q.range + (q.skills.has('dash') && u.mv ? q.mv : 0), worth = q => (min <= reach(q) ? q.atk * 1.4 + (q.range > 1 ? 1 : 0) + q.def * .35 : q.mv * (min > 6 ? 1.3 : .9) + q.def * .2);
@@ -46,12 +47,16 @@ function unitStep(S, u, ctx) {
     const near = ctx.enemies.filter(e => cheb(e, u) <= 7), sea = near.map(e => boatOf(S, e)).filter(Boolean), want = sea.includes('scout') ? ['rammer', 'scout'] : sea.includes('bomber') ? ['scout', 'rammer'] : sea.length ? ['bomber', 'rammer', 'scout'] : near.length ? ['bomber', 'rammer', 'scout'] : ['scout', 'rammer'];
     const id = want.find(k => ships.some(q => q.id === k && P.stars >= q.cost + (near.length ? 0 : 6))); if (id && (near.length || S.turn > 10)) return { k: 'ship', u: u.id, id };
   }
+  if (P.tribe === 'phran' && u.type === 'warrior' && u.at && mv.size && ctx.room) for (const w of (S.wild || []).filter(q => q.hp * 2 <= q.max && explored(S, p, q.x, q.y))) for (const k of mv.keys()) if (cheb({ x: k % n, y: Math.floor(k / n) }, w) <= 1) return { k: 'move', u: u.id, x: k % n, y: Math.floor(k / n) };      // step up and throw the noose
   const held = zoneOf(S, u) && ctx.enemies.some(e => cheb(e, u) <= 3);      // a master stays put while the domain is useful
   let best = null, bs = .6;
   const tryFrom = (x, y, stay) => {
     for (const e of targets(S, u, x, y)) {
       const r = preview(S, u, e, x, y), E = def(S, e);
       let v = r.dmg / e.max * (E.cost + 2) + (r.kill ? 3 + E.cost : 0) - (r.dies ? D.cost + 6 : r.back / u.max * (D.cost + 1));
+      if (e.p < 0) {                              // wild: the hunters wear it down and never kill it, the others take the stars
+        if (r.dies) continue; const left = e.hp - r.dmg, half = e.max / 2; if (P.tribe === 'phran' && ctx.room) { if (left <= 0 || e.hp <= half) continue; v = (left <= half ? 4.2 : 2.2) + (e.type === LEGEND ? 1 : 0) - r.back / u.max * (D.cost + 1) * 1.1; } else v = v * .5 - (r.kill ? 0 : 1.2); if (guard && !stay) v -= 4; if (v > bs) { bs = v; best = stay ? { k: 'attack', u: u.id, d: e.id } : { k: 'move', u: u.id, x, y }; } continue;
+      }
       if (P.tribe === 'phidip') { if (r.dies && !u.risen && u.type !== 'spirit') v += (D.cost + 6) * .5; if (!r.kill && !e.sick) v += .8; if (r.kill && e.sick) v += 1.5; }
       if (D.skills.has('splash')) v += S.units.filter(q => q.p !== p && q !== e && cheb(q, e) <= 1).length * 1.6;
       const c = cityAt(S, e.x, e.y); if (c) v += c.p === p ? 5 : 2.5;
@@ -66,6 +71,10 @@ function unitStep(S, u, ctx) {
   }
   if (acts.includes('power') && powerId(u.type, P.tribe) === 'ygiant') {      // take the dearest enemy she can finish
     const val = e => (base(S, e).cost + 3) * Math.min(1, 15 / e.hp) + (e.hp <= 12 ? 2 : 0), e = powerOn(S, u).sort((a, b) => val(b) - val(a) || a.id - b.id)[0]; if (u.hp > 10 && val(e) > Math.max(4.5, bs)) return { k: 'power', u: u.id, d: e.id };
+  } else if (acts.includes('power') && P.tribe === 'phran') {
+    const val = (e, d) => (base(S, e).cost + 2.5) * Math.min(1, d / e.hp) + (e.hp <= d ? 2 : 0), foe = e => e && e.p !== p, on = L => L.map(t => unitAt(S, t.x, t.y)).filter(foe), W = { gcrag: e => on(ray(S, u, e)).reduce((a, q) => a + val(q, 5), 0), gforge: e => on(ray(S, u, e)).reduce((a, q) => a + val(q, 6), 0), gwhale: e => val(e, 5) + (ctx.enemies.some(q => q !== e && cheb(q, e) <= 3) ? 2.5 : 0), giant: e => val(e, 6) + (ctx.enemies.some(q => q !== e && cheb(q, u) <= 3) ? 3.5 : 0), eclipse: e => on(biteOf(S, u, e)).reduce((a, q) => a + val(q, 12) + .8, 0) }[u.type], L = powerOn(S, u);
+    if (W) { const e = L.map(q => [W(q), q]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id)[0]; if (e[0] > Math.max(u.type === LEGEND ? 5.5 : 2.6, bs)) return { k: 'power', u: u.id, d: e[1].id }; }
+    else if (u.type === 'gcat' ? ctx.enemies.some(e => cheb(e, u) <= 3) : u.type === 'catapult' ? ctx.enemies.some(e => cheb(e, L[0]) <= 4) : L.reduce((a, e) => a + (e.p === p ? Math.min(4, e.max - e.hp) * .45 : 1.5 + base(S, e).cost * .2), 0) > Math.max(2.2, bs)) return { k: 'power', u: u.id };
   } else if (acts.includes('power')) {
     const L = powerOn(S, u), worth = { bwarrior: () => 0, barcher: e => Math.min(4, e.max - e.hp) * .55 + (e.sick ? .8 : 0), brider: e => (ctx.enemies.some(q => cheb(q, e) <= 4) ? 1.6 : .7), bdefender: e => (ctx.enemies.some(q => cheb(q, e) <= 2) ? 1.5 : .4), bswordsman: e => (e.hp <= 6 ? 4 + def(S, e).cost : 3.4 + def(S, e).cost * .5), bcatapult: e => (e.hp <= 1 ? 3 : e.sick ? .4 : 1.9), bknight: e => 1.5 + def(S, e).cost * .22, bgiant: e => (e.hp <= 4 ? 3 + def(S, e).cost : 2.6),
       yarcher: () => (ctx.enemies.some(e => cheb(e, u) <= 3) ? 1.9 : 1), ygiant2: e => (cheb(e, u) <= 1 ? 4 : 2) * .7 + (e.hp <= 2 ? 3 : 0) }[powerId(u.type, P.tribe)];
@@ -120,6 +129,7 @@ function goals(S, p) {
     if (c.p !== p) { const q = { x: c.x, y: c.y, w: strong ? 1.5 : 4 }; g.push(q); w.push(q); }
     else if (S.units.some(e => e.p !== p && cheb(e, c) <= 2) && !unitAt(S, c.x, c.y)) g.push({ x: c.x, y: c.y, w: -1 });
   }
+  if (S.players[p].tribe === 'phran' && pack(S, p) < packMax(S, p)) for (const q of S.wild || []) if (explored(S, p, q.x, q.y) && (q.type !== LEGEND || S.turn > 9)) g.push({ x: q.x, y: q.y, w: 3.4 });      // the hunt, after the nearest villages
   for (const q of S.graves || []) if (q.p !== p && explored(S, p, q.x, q.y) && !unitAt(S, q.x, q.y)) g.push({ x: q.x, y: q.y, w: 1.5 });   // stand on it and nothing climbs out
   for (const e of foes(S, p)) { w.push({ x: e.x, y: e.y, w: 0 }); if (tileOwner(S, at(S, e.x, e.y)) === p) g.push({ x: e.x, y: e.y, w: 1 }); }
   return [g, w.length ? w : g];
@@ -130,6 +140,7 @@ function economy(S, p, ctx) {
   const train = (c, hurry) => {
     const o = trainables(S, c).filter(q => q.ok); if (!o.length) return null;
     const val = { warrior: 2.2, archer: 2.7, rider: units.length < 5 ? 3 : 2.6, defender: hurry ? 4 : 1.6, swordsman: 5, catapult: 4.4, knight: 5.6 };
+    if (P.tribe === 'phran') { val.warrior = pack(S, p) < packMax(S, p) ? 3.1 : 2.2; val.catapult = units.some(u => isBeast(u.type) && u.type[0] !== 'k') ? 3.2 : 1.5; }
     const cnt = t => units.filter(u => u.type === t || u.type === 'b' + t).length;
     o.sort((a, b) => (val[b.type] - cnt(b.type) * .45) - (val[a.type] - cnt(a.type) * .45));
     return { k: 'train', city: c.id, type: o[0].type };
@@ -200,14 +211,15 @@ export function aiStep(S, ctx) {
   }
   ctx.n = (ctx.n || 0) + 1; if (ctx.n > 160) return { k: 'end' };
   ctx.done ||= new Set(); ctx.taken ||= new Set();
-  ctx.enemies = foes(S, p);
+  ctx.enemies = foes(S, p); ctx.room = P.tribe === 'phran' && pack(S, p) < packMax(S, p);
   if (!ctx.goals || ctx.dirty) {
     const [g, w] = goals(S, p);
     ctx.goals = field(S, p, g); ctx.war = field(S, p, w); ctx.dirty = false;
     ctx.sea = ctx.enemies.some(e => boatOf(S, e));
     ctx.stuck = S.turn > 5 && unitsOf(S, p).length > 1 && unitsOf(S, p).every(u => ctx.goals[u.y * S.size + u.x] > 900);
   }
-  for (const u of unitsOf(S, p)) {
+  const order = unitsOf(S, p); if (P.tribe === 'phran') order.sort((a, b) => (a.type === 'catapult') - (b.type === 'catapult'));      // pipers play last
+  for (const u of order) {
     if (ctx.done.has(u.id) || !(u.mv || u.at) && !(P.tribe === 'jamlaeng' && !u.shift)) continue;
     const a = unitStep(S, u, ctx);
     if (a) { if (a.k === 'capture' || a.k === 'ruin') ctx.dirty = true; return a; }

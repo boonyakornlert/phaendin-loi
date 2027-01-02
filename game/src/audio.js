@@ -38,7 +38,7 @@ export const FX = {
   open: S => { S.air(0, .12, 700, .12, { to: 2600, a: .03 }); S.wood(76, .03, .13, { d: .15 }); S.wood(83, .08, .12, { d: .18 }); },
   no: S => { S.wood(50, 0, .26, { d: .12 }); S.wood(49, .09, .24, { d: .14 }); },
   // each unit answers in its own register
-  select: (S, o = {}) => { const n = { giant: 48, knight: 57, rider: 60, catapult: 52, defender: 55, swordsman: 62, archer: 69, spirit: 76, bgiant: 45, bknight: 54, brider: 67, barcher: 74, bdefender: 48, bcatapult: 59, bwarrior: 71, bswordsman: 50, giant2: 43 }[o.type] || 64; if (isGiant(o.type)) S.thump(48, 0, .5, .22); S.wood(n, 0, .3); S.wood(n + 7, .075, .26); },
+  select: (S, o = {}) => { const n = { giant: 48, knight: 57, rider: 60, catapult: 52, defender: 55, swordsman: 62, archer: 69, spirit: 76, bgiant: 45, bknight: 54, brider: 67, barcher: 74, bdefender: 48, bcatapult: 59, bwarrior: 71, bswordsman: 50, giant2: 43, eclipse: 36, gcrag: 43, gforge: 45, gwhale: 57, gcat: 54, ggrove: 62, kcrag: 71, kforge: 69, kwhale: 76, kcat: 78, kgrove: 74 }[o.type] || 64; if (isGiant(o.type)) S.thump(48, 0, .5, .22); S.wood(n, 0, .3); S.wood(n + 7, .075, .26); },
   leap: (S, o = {}) => S.air(0, .13, 500, .1, { to: 1500, a: .035, q: .6, pan: o.pan }),
   land: (S, o = {}) => { const big = isGiant(o.type), mount = o.type === 'rider' || o.type === 'knight' || o.type === 'catapult', n = 62 + [0, 3, 5, 7, 10][(o.i || 0) % 5]; S.thump(big ? 42 : mount ? 62 : 84, 0, big ? .85 : mount ? .5 : .34, big ? .26 : .1, { pan: o.pan }); S.wood(big ? n - 24 : mount ? n - 12 : n, 0, .15, { d: .13, wet: .12, pan: o.pan }); S.air(0, .06, 1500, .08, { pan: o.pan, wet: 0 }); if (big) S.air(.02, .25, 180, .3, { type: 'lowpass' }); },
   swing: S => S.air(0, .13, 900, .26, { to: 3400, a: .04, q: 1.4 }),
@@ -73,6 +73,9 @@ export const FX = {
   shift: S => { [69, 74, 76, 81, 86, 88].forEach((n, i) => S.bell(n, i * .045, .07, { d: .9 })); S.air(0, .5, 600, .24, { to: 3600, a: .2, q: 1.6, wet: .5 }); S.osc(220, .02, .45, .12, { to: 660, vib: .03, a: .08, wet: .5 }); S.thump(74, .3, .4, .16); },
   wave: S => { S.air(0, 1.1, 260, .7, { to: 1500, a: .35, q: .5, wet: .4 }); S.thump(44, .3, .9, .5); S.air(.4, .7, 1800, .3, { to: 500, a: .05, q: .8, wet: .3 }); [57, 64, 69].forEach((n, i) => S.osc(hz(n), .1 + i * .06, .8, .08, { a: .1, vib: .01, wet: .6 })); },
   roar: S => { S.osc(120, 0, .95, .3, { type: 'sawtooth', lp: 700, lpTo: 260, to: 58, a: .05, vib: .06, wet: .4 }); S.osc(181, .02, .8, .16, { type: 'sawtooth', lp: 1100, lpTo: 300, to: 84, a: .05, vib: .08, wet: .4 }); S.air(0, .9, 900, .5, { to: 260, a: .06, q: .6, wet: .35 }); S.thump(40, .02, .7, .5); },
+  // the hunters
+  noose: S => { S.air(0, .5, 700, .3, { to: 2600, a: .1, q: 2.4, wet: .2 }); [0, .14, .26, .36].forEach((t, i) => S.air(t, .05, 1500 + i * 400, .26, { q: 3 })); S.pluck(52, .46, .4, { d: .3, bright: .8 }); S.bell(84, .5, .07, { d: .9 }); },
+  quake: S => { S.thump(34, 0, 1, .7); S.air(0, .9, 240, .8, { to: 120, a: .02, type: 'lowpass', wet: .3 }); for (let i = 0; i < 7; i++) { S.thump(R(50, 90), .08 + i * .09, .5, .14); S.air(.08 + i * .09, .06, R(700, 1700), .4, { q: 1.2, wet: .15 }); } },
   cloud: (S, o = {}) => { const n = [67, 70, 73, 74, 77, 79, 82][(o.i || 0) % 7]; S.pluck(n, 0, .34, { d: 1.1, bright: .25, wet: .5 }); S.osc(hz(n), 0, .3, .1, { wet: .5 }); S.air(0, .2, 900, .1, { to: 2400, a: .04, q: .7 }); },
   reveal: (S, o = {}) => { S.air(0, .34, 700, .17, { to: 3000, a: .07, q: .6, wet: .35 }); for (let i = 0; i < Math.min(5, o.n || 3); i++) S.pluck(74 + PENTA[(i * 2) % 5], .03 + i * .05, .13, { d: .6, bright: .2, wet: .5 }); },
   end: S => { S.thump(52, 0, .6, .3); S.bell(55, 0, .13, { d: 1.6 }); S.wood(67, .02, .24); S.wood(62, .12, .22); },
@@ -82,8 +85,8 @@ export const FX = {
 };
 
 // loudness balance, measured with test/audio.html.js
-export const TRIM = { tap: 4.6, open: 1.9, no: 1.4, select: 1, leap: 5.2, land: 4.2, swing: 5.6, bow: 7, sling: .9, spell: 2.4, hit: 2.6, die: 2.6, drop: 1.5, hammer: 1.3, burn: 1.6, harvest: 2.6, pop1: 2.3, coin: 1.5, heal: 2.3, promote: 1.2, capture: .65, level: 1.8, tech: 1.6, haunt: 1.1, sail: 2.1, splash: 2.4, cannon: 1, sink: 1.2, rise: 1.6, grave: 1.3, split: 1.6, join: .85, bite: 2, roar: 1.1, cloud: 3.4, reveal: 3.2, end: 1.2, turn: 1.1, win: .65, lose: .6 };
-export const MIX = { kacha: .56, hemman: .44, saharin: .5, hedprai: .8, takhon: .52, phidip: .64, rachan: .55, jamlaeng: .6, yantra: .58 };
+export const TRIM = { tap: 4.6, open: 1.9, no: 1.4, select: 1, leap: 5.2, land: 4.2, swing: 5.6, bow: 7, sling: .9, spell: 2.4, hit: 2.6, die: 2.6, drop: 1.5, hammer: 1.3, burn: 1.6, harvest: 2.6, pop1: 2.3, coin: 1.5, heal: 2.3, promote: 1.2, capture: .65, level: 1.8, tech: 1.6, haunt: 1.1, sail: 2.1, splash: 2.4, cannon: 1, sink: 1.2, rise: 1.6, grave: 1.3, split: 1.6, join: .85, bite: 2, roar: 1.1, noose: 1.7, quake: .9, cloud: 3.4, reveal: 3.2, end: 1.2, turn: 1.1, win: .65, lose: .6 };
+export const MIX = { kacha: .56, hemman: .44, saharin: .5, hedprai: .8, takhon: .52, phidip: .64, rachan: .55, jamlaeng: .6, yantra: .58, phran: .56 };
 export function fire(S, n, o) { const g = S.ac.createGain(); S.trim = g.gain.value = TRIM[n] ?? 1; g.connect(S.bus); S.dst = g; try { FX[n]?.(S, o); } finally { S.dst = null; S.trim = 1; } }
 
 const AMB = {                         // [wind colour, level, small life sounds]
@@ -94,6 +97,7 @@ const AMB = {                         // [wind colour, level, small life sounds]
   phidip: [270, .11, (S, p) => { for (let i = 0; i < 3; i++) S.osc(R(610, 680), i * .3, .17, .045, { type: 'sawtooth', lp: 1500, to: 430, vib: .05, pan: p, wet: .6 }); }],     // crows
   rachan: [480, .06, (S, p) => { if (Math.random() < .5) S.osc(118, 0, .7, .05, { type: 'sawtooth', lp: 420, to: 92, a: .12, vib: .02, pan: p, wet: .4 }); else for (let i = 0; i < 5; i++) S.air(i * .06, .03, 5200, .03, { q: 9, pan: p }); }],      // a buffalo, or cicadas
   yantra: [420, .06, (S, p) => S.bell([79, 82, 86][Math.floor(Math.random() * 3)], 0, .035, { d: 2.4, pan: p, wet: .6 })],      // wind bells in the mist
+  phran: [460, .07, (S, p) => { if (Math.random() < .5) S.osc(196, 0, 1.3, .035, { to: 262, a: .3, vib: .02, pan: p, wet: .8 }); else for (let i = 0; i < 4; i++) S.air(i * .09, .05, R(2600, 3600), .03, { q: 4, pan: p }); }],      // a far howl, or dry leaves
   jamlaeng: [560, .06, (S, p) => { for (let i = 0; i < 3; i++) S.osc(R(700, 1100), i * .16, .06, .04, { to: R(1300, 1700), pan: p, wet: .5 }); }],      // water drops
   takhon: [360, .08, (S, p) => S.osc(R(480, 700), 0, 1.3, .022, { to: R(300, 460), a: .4, vib: .03, pan: p, wet: .9 })],
 };

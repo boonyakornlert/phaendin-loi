@@ -1,12 +1,12 @@
 // Three.js presentation of the game state.
 import * as THREE from 'three';
 import { HEAD, COUNTS, DATA, LAYOUT } from './assets.gen.js';
-import { TRIBES, SHIPS, unitDef, isGiant, POWERS, ACTIONS } from './rules.js';
-import { at, isWater, boatOf, explored, cityAt, graveAt, fireAt, around, tileOwner, cityIncome, supported, capacity, cityOf, defBonus, besieged, tileActions } from './engine.js';
+import { TRIBES, SHIPS, unitDef, isGiant, POWERS, ACTIONS, GROW, LEGEND } from './rules.js';
+import { at, isWater, boatOf, explored, cityAt, graveAt, fireAt, around, tileOwner, cityIncome, supported, capacity, cityOf, defBonus, besieged, tileActions, holeAt, ray } from './engine.js';
 import { sfx, say, setPlace } from './audio.js';
 import { Ground, borders, seams } from './map.js';
 import { Clouds, puffGeo } from './clouds.js';
-import { duel, toll } from './realm.js';
+import { duel, toll, bite } from './realm.js';
 
 export const T = 2.2;
 const V3 = THREE.Vector3, lin = Float32Array.from({ length: 256 }, (_, i) => (i / 255 <= .04045 ? i / 255 / 12.92 : ((i / 255 + .055) / 1.055) ** 2.4));
@@ -16,6 +16,7 @@ const raw = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)).buffer;
 const POS = new Int16Array(raw, 0, COUNTS[0]), IDX = new Uint16Array(raw, COUNTS[0] * 2, COUNTS[1]), COL = new Uint8Array(raw, COUNTS[0] * 2 + COUNTS[1] * 2, COUNTS[2]);
 const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const dim = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: 0xb9bdd2 });
+const lit = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });      // parts called fx... shine by themselves
 const ghostly = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: .55 });
 
 /** soft light lying on the ground */
@@ -93,8 +94,8 @@ export function cityGeo(tribe, level, capital, wall) {
 function unitGroup(tribe, type) {
   const g = new THREE.Group(); g.userData.parts = {};
   for (const p of HEAD[tribe][type]) {
-    const m = new THREE.Mesh(memo('u' + tribe + type + p[0], () => merge([[p]])), mat);
-    m.position.set(...p[1]); m.userData.home = m.position.clone(); m.castShadow = true; g.add(m); g.userData.parts[p[0]] = m;
+    const m = new THREE.Mesh(memo('u' + tribe + type + p[0], () => merge([[p]])), p[0].startsWith('fx') ? lit : mat);
+    m.userData.glow = p[0].startsWith('fx'); m.position.set(...p[1]); m.userData.home = m.position.clone(); m.castShadow = true; g.add(m); g.userData.parts[p[0]] = m;
   }
   return g;
 }
@@ -104,6 +105,25 @@ function flame(s = 1, soul = false) {
   const g = new THREE.Group(), geo = memo('fl', () => new THREE.ConeGeometry(.24, .8, 5).translate(0, .4, 0));
   for (const [c, k, z] of soul ? [['#1f9a6a', 1, 0], ['#55dd98', .8, .1], ['#e2ffee', .5, .2]] : [['#e8391d', 1, 0], ['#ff8a1f', .82, .1], ['#ffe05a', .56, .2]]) { const m = new THREE.Mesh(geo, memo('fm' + c, () => new THREE.MeshBasicMaterial({ color: c, toneMapped: false }))); m.scale.setScalar(k); m.position.set(z, 0, z); g.add(m); }
   g.scale.setScalar(s); return g;
+}
+
+const WILD = '#7d6a55', clan = (S, p) => (p < 0 ? 'phran' : S.players[p].tribe);
+/** how large each body stands on its tile */
+const bodyScale = (type, tribe) => (tribe === 'phran' && (type === LEGEND ? .56 : type === 'giant' ? .64 : 'kg'.includes(type[0]) && type !== 'knight' ? { gcrag: .62, gwhale: .62, gcat: .6, gforge: .55, ggrove: .52 }[type] || 1.02 : 0)) || (isGiant(type) ? { phidip: .88, rachan: .8, jamlaeng: .72, yantra: .76 }[tribe] || .78 : .86);
+/** where the sun eater has bitten: the sky under the island shows through */
+const pitMat = () => memo('pit', () => {
+  const c = document.createElement('canvas'), n = 1024; c.width = c.height = n; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, n, n); g.addColorStop(0, '#1a1036'); g.addColorStop(.5, '#0b0a20'); g.addColorStop(1, '#2c1530'); x.fillStyle = g; x.fillRect(0, 0, n, n);
+  for (let i = 0; i < 40; i++) { const a = hash(i, 21) * n, b = hash(i, 22) * n, r = 60 + hash(i, 23) * 170, q = x.createRadialGradient(a, b, 0, a, b, r); q.addColorStop(0, ['rgba(120,70,190,.16)', 'rgba(220,120,40,.12)', 'rgba(50,80,190,.16)'][i % 3]); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(a - r, b - r, r * 2, r * 2); }
+  for (let i = 0; i < 380; i++) { const s = 1 + hash(i, 24) ** 4 * 5; x.fillStyle = i % 4 ? '#ffffff' : '#ffd98a'; x.beginPath(); x.arc(hash(i, 25) * n, hash(i, 26) * n, s, 0, 7); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+});
+function pit(tiles) {
+  const g = new THREE.Group(), has = (x, y) => tiles.some(([a, b]) => a === x && b === y), flat = (w, d, x, z, h, m) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), m); q.position.set(x, h, z); g.add(q); return q; };
+  for (const [x, y] of tiles) {
+    const q = flat(T + .01, T + .01, x * T, y * T, .26, pitMat()), uv = q.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i)) / 5, (y + 1 - uv.getY(i)) / 5);
+    if (!has(x, y - 1)) { flat(T, .5, x * T, y * T - T / 2 + .25, .27, glowing('#6e4a31')); flat(T, .16, x * T, y * T - T / 2 + .58, .272, glowing('#3c2634')); } if (!has(x - 1, y)) { flat(.5, T, x * T - T / 2 + .25, y * T, .275, glowing('#845a3b')); flat(.16, T, x * T - T / 2 + .58, y * T, .277, glowing('#4a2f36')); }
+  }
+  return g;
 }
 
 /** small ground block for icons: a road or deep water */
@@ -142,6 +162,7 @@ export function icon(kind, a, b, size = 144) {
 const tmp = new THREE.Object3D(), color = new THREE.Color(), hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const PACE = 1.15;         // below 1 slows every animation; .78 felt slow to the owner once turns grew long
 const a1 = b => b.userData[3] * 9;
+const out3 = k => 1 - (1 - k) ** 3;
 const ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 const KIT = { unit: (a, b) => unitGroup(a, b), mat };
@@ -198,7 +219,7 @@ export class View {
     if (!this.S) return null;
     this.ray.setFromCamera(new THREE.Vector2(px / this.w * 2 - 1, 1 - py / this.h * 2), this.cam);
     const hit = this.ray.intersectObjects([...this.units.values()].filter(u => u.g.visible).map(u => u.g), true)[0];
-    if (hit) { let o = hit.object; while (o && !o.userData.unit) o = o.parent; const u = this.S.units.find(q => q.id === o?.userData.unit); if (u) return { x: u.x, y: u.y, unit: true }; }
+    if (hit) { let o = hit.object; while (o && !o.userData.unit) o = o.parent; const u = this.who(o?.userData.unit); if (u) return { x: u.x, y: u.y, unit: true }; }
     this.plane.constant = -.6; const f = this.ray.ray.intersectPlane(this.plane, new V3()); this.plane.constant = 0;
     if (f) { const x = Math.round(f.x / T), y = Math.round(f.z / T); if (x >= 0 && y >= 0 && x < this.S.size && y < this.S.size && !this.sees(x, y)) return { x, y, fog: true }; }
     const p = this.ray.ray.intersectPlane(this.plane, new V3()); if (!p) return null;
@@ -214,6 +235,7 @@ export class View {
     Object.assign(this.sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 90 }); this.sun.shadow.camera.updateProjectionMatrix();
     this.sync(true);
   }
+  who(id) { return this.S.units.find(q => q.id === id) || (this.S.wild || []).find(q => q.id === id); }
   sees(x, y) { return this.viewer < 0 || explored(this.S, this.viewer, x, y); }
   inst(geo, material, list, shadow = true, group = this.board) {
     if (!list.length) return; const m = new THREE.InstancedMesh(geo, material, list.length);
@@ -226,8 +248,8 @@ export class View {
     const me = this.viewer >= 0 ? S.players[this.viewer] : null, knows = t => !me || me.techs.includes(t);
     for (const t of S.tiles) {
       const x = t.x * T, z = t.y * T, h = hash(t.x, t.y), vis = this.sees(t.x, t.y), w = isWater(t);
-      if (!vis) continue;
-      const unit = S.units.some(u => u.x === t.x && u.y === t.y);
+      if (!vis || holeAt(S, t.x, t.y)) continue;
+      const unit = S.units.some(u => u.x === t.x && u.y === t.y) || !!S.wild?.some(u => u.x === t.x && u.y === t.y);
       if (cityAt(S, t.x, t.y)) { /* city meshes are separate */ }
       else if (t.village) put('village', { x, z, s: unit ? .9 : 1.05 });
       else if (t.ruin) put('ruin', { x, z, s: 1 });
@@ -252,8 +274,10 @@ export class View {
     const box = memo('box', () => new THREE.BoxGeometry(1, 1, 1)), flat = memo('m0', () => new THREE.MeshLambertMaterial({ color: 0xffffff }));
     this.inst(box, flat, roads, false); this.inst(box, memo('m1', () => new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x333333 })), line, false); const bm = this.inst(box, memo('m2', () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .3, depthWrite: false })), band, false); if (bm) bm.renderOrder = 3;
     this.inst(box, memo('m3', () => new THREE.MeshBasicMaterial({ color: 0x14301c, transparent: true, opacity: .13, depthWrite: false })), seams(S, (x, y) => this.sees(x, y)), false);
+    for (const r of S.rocks || []) if (this.sees(r.x, r.y)) put('rockwall', { x: r.x * T, z: r.y * T, r: hash(r.x, r.y) * 6, s: r.t > 1 ? 1 : .8 });
+    for (const b of S.belly || []) { const L = b.tiles.filter(([x, y]) => this.sees(x, y)); if (L.length) this.board.add(pit(L)); }
     for (const k in B) this.inst(k.startsWith('port_') ? tinted('port', k.slice(5)) : envGeo(k), mat, B[k]);
-    this.fires = []; for (const f of S.fires || []) if (this.sees(f.x, f.y)) for (let i = 0; i < 4; i++) { const m = flame(1, true), a = i * 1.7 + hash(f.x, f.y) * 6, r = .5 + (i % 2) * .22; m.position.set(f.x * T + Math.cos(a) * r, at(S, f.x, f.y).t === 'mountain' ? .5 : 0, f.y * T + Math.sin(a) * r); m.userData.k = (.7 + (i * 7 % 4) * .13) * (f.t > 1 ? 1 : .68); this.board.add(m); this.fires.push(m); }
+    this.fires = []; for (const f of S.fires || []) if (this.sees(f.x, f.y)) for (let i = 0; i < 4; i++) { if (f.lava && !i) { const q = new THREE.Mesh(memo('lv', () => new THREE.CircleGeometry(.98, 9).rotateX(-Math.PI / 2)), glowing('#ff6a1f')), w = new THREE.Mesh(memo('lv2', () => new THREE.CircleGeometry(.62, 7).rotateX(-Math.PI / 2)), glowing('#ffc04a')); q.position.set(f.x * T, .1, f.y * T); w.position.set(.1, .01, -.06); q.rotation.y = hash(f.x, f.y) * 6; q.add(w); this.board.add(q); } const m = flame(f.lava ? .8 : 1, !f.lava), a = i * 1.7 + hash(f.x, f.y) * 6, r = .5 + (i % 2) * .22; m.position.set(f.x * T + Math.cos(a) * r, at(S, f.x, f.y).t === 'mountain' ? .5 : 0, f.y * T + Math.sin(a) * r); m.userData.k = (.7 + (i * 7 % 4) * .13) * (f.t > 1 ? 1 : .68); this.board.add(m); this.fires.push(m); }
     this.paper = []; for (const f of S.seals || []) if (this.sees(f.x, f.y)) { const m = new THREE.Mesh(memo('sl', () => new THREE.BoxGeometry(.3, .74, .03)), glowing('#f7f1e1')), k = new THREE.Mesh(memo('sl2', () => new THREE.OctahedronGeometry(.13, 0).scale(1, 1.5, .5)), glowing(TRIBES[S.players[f.p].tribe].color)), r = new THREE.Mesh(memo('sl3', () => new THREE.RingGeometry(.5, .62, 9).rotateX(-Math.PI / 2)), glowing('#22c7c0', .85)); m.add(k); m.position.set(f.x * T, .85, f.y * T); r.position.set(f.x * T, .1, f.y * T); this.board.add(m, r); this.paper.push(m); }
     this.zones = []; for (const z of S.zones || []) if (this.sees(z.x, z.y)) { const g = zoneGroup(z); g.position.set(z.x * T, 0, z.y * T); g.userData.k = z.kind; this.board.add(g); this.zones.push(g); }
     // resources we know how to use shine: gold when there are stars for it, faint when not yet
@@ -263,7 +287,7 @@ export class View {
     this.clouds.update(n, (x, y) => this.sees(x, y));
   }
   spot(u) {
-    const S = this.S, t = at(S, u.x, u.y), c = cityAt(S, u.x, u.y); let x = u.x * T, z = u.y * T, y = 0, s = isGiant(u.type) ? ({ phidip: .88, rachan: .8, jamlaeng: .72, yantra: .76 }[S.players[u.p].tribe] || .78) : .86;
+    const S = this.S, t = at(S, u.x, u.y), c = cityAt(S, u.x, u.y); let x = u.x * T, z = u.y * T, y = 0, s = bodyScale(u.type, clan(S, u.p));
     if (isWater(t)) { y = -.2; const b = boatOf(S, u); s *= b === 'raft' ? .84 : .98; if (t.b === 'port') { const r = quay(S, t), a = .3, b = .42; x += Math.cos(r) * a + Math.sin(r) * b; z += -Math.sin(r) * a + Math.cos(r) * b; s *= .86; } }
     else if (c) { x += .58; z += .58; s *= .84; } else if (t.village || t.ruin) { x += .5; z += .5; s *= .9; }
     else if (t.t === 'forest') { x += .4; z += .4; s *= .94; } else if (t.t === 'mountain') { y = 1.0; s *= .86; } else if (t.b && t.b !== 'farm') { x += .5; z += .5; s *= .86; }
@@ -271,11 +295,11 @@ export class View {
     return { x, y, z, s };
   }
   addUnit(u) {
-    const tribe = this.S.players[u.p].tribe, g = new THREE.Group(), body = unitGroup(tribe, u.type), seat = new THREE.Group(); seat.add(body); g.add(seat); g.userData.unit = u.id;
+    const tribe = clan(this.S, u.p), g = new THREE.Group(), body = unitGroup(tribe, u.type), seat = new THREE.Group(); seat.add(body); g.add(seat); g.userData.unit = u.id;
     const raft = new THREE.Mesh(envGeo('raft'), mat); raft.visible = false; raft.castShadow = true; g.add(raft);
-    const el = document.createElement('div'); el.className = 'hp'; el.style.setProperty('--c', TRIBES[tribe].color); this.labels.append(el);
+    const el = document.createElement('div'); el.className = 'hp'; el.style.setProperty('--c', u.p < 0 ? WILD : TRIBES[tribe].color); this.labels.append(el);
     const p = this.spot(u); g.position.set(p.x, p.y, p.z); g.scale.setScalar(p.s); body.rotation.y = .62; this.live.add(g);
-    const o = { id: u.id, g, body, seat, raft, boat: null, el, seed: hash(u.id, 3) * 6, tall: new THREE.Box3().setFromObject(body).max.y / p.s, type: u.type, tribe }; o.tall0 = o.tall; this.units.set(u.id, o); this.dress(u, o); return o;
+    const o = { id: u.id, g, body, seat, raft, boat: null, el, seed: hash(u.id, 3) * 6, tall: new THREE.Box3().setFromObject(body).max.y / p.s, type: u.type, tribe, p: u.p }; if (tribe === 'phran' && u.type === 'giant') o.tall *= .86; o.tall0 = o.tall; this.units.set(u.id, o); this.dress(u, o); return o;
   }
   /** put a unit aboard a boat, or back on its feet */
   rig(o, k) {
@@ -283,9 +307,9 @@ export class View {
     if (k) o.raft.geometry = boatGeo(k, o.tribe); o.tall = Math.max(o.tall0 * s + y, k === 'scout' ? 1.95 : k === 'bomber' ? 1.5 : 0);
   }
   dress(u, o) {
-    const S = this.S, mine = u.p === this.viewer && S.cur === u.p && !S.over, used = mine && !u.mv && !u.at, m = u.type === 'spirit' && o.tribe === 'takhon' ? ghostly : used ? dim : mat;
+    const S = this.S, mine = u.p === this.viewer && S.cur === u.p && !S.over, used = mine && !u.mv && !u.at, m = u.type === 'spirit' && o.tribe === 'takhon' || u.fake && u.p === this.viewer ? ghostly : used ? dim : mat;
     o.ready = mine && (u.mv || u.at); o.haunt = u.haunt;
-    if (o.m !== m) { o.m = m; o.body.traverse(q => { if (q.isMesh) q.material = m; }); }
+    if (o.m !== m) { o.m = m; o.body.traverse(q => { if (q.isMesh && !q.userData.glow) q.material = m; }); }
     this.rig(o, boatOf(S, u)); o.g.visible = this.sees(u.x, u.y);
     const shield = defBonus({ ...S }, { ...u, haunt: false }), key = [Math.ceil(u.hp), u.vet, u.kills >= 3, u.haunt, u.sick, shield, o.ready].join();
     if (o.key !== key) { o.key = key; o.el.className = 'hp' + (shield > 1 ? ' sh' : '') + (shield > 2 ? ' wall' : '') + (u.haunt ? ' haunt' : u.sick ? ' sick' : '') + (o.ready ? ' ready' : '') + (u.hp <= u.max * .4 ? ' low' : ''); o.el.innerHTML = `<b>${Math.ceil(u.hp)}</b>${u.vet ? '<i></i>' : ''}`; }
@@ -294,9 +318,9 @@ export class View {
   dropCity(o) { this.live.remove(o.m); o.el.remove(); }
   sync(full = false) {
     const S = this.S; this.terrain();
-    const ids = new Set(S.units.map(u => u.id)); for (const [id, o] of this.units) if (!ids.has(id)) { this.drop(o); this.units.delete(id); }
-    for (const u of S.units) {
-      let o = this.units.get(u.id); if (o && o.type !== u.type) { this.drop(o); this.units.delete(u.id); o = null; } o ||= this.addUnit(u); const p = this.spot(u); o.g.position.set(p.x, p.y, p.z); o.g.scale.setScalar(p.s); this.dress(u, o);
+    const all = S.wild ? [...S.units, ...S.wild] : S.units, ids = new Set(all.map(u => u.id)); for (const [id, o] of this.units) if (!ids.has(id)) { this.drop(o); this.units.delete(id); }
+    for (const u of all) {
+      let o = this.units.get(u.id); if (o && (o.type !== u.type || o.p !== u.p)) { this.drop(o); this.units.delete(u.id); o = null; } o ||= this.addUnit(u); const p = this.spot(u); o.g.position.set(p.x, p.y, p.z); o.g.scale.setScalar(p.s); this.dress(u, o);
     }
     for (const c of S.cities) {
       const tribe = S.players[c.p].tribe, k = [tribe, c.level, c.capital, c.wall].join(); let o = this.cities.get(c.id);
@@ -359,7 +383,7 @@ export class View {
     const L = Array.from({ length: n }, (_, i) => { const b = new THREE.Mesh(g, m), a = i / n * 6.283 + Math.random() * .5, q = r * (.7 + Math.random() * .6); b.userData = [Math.cos(a) * q, Math.random() * .4 * r + .08, Math.sin(a) * q, .6 + Math.random() * .7]; this.fx.add(b); return b; });
     this.tween(420, k => { const e = 1 - (1 - k) ** 3; L.forEach(b => { const [p, q, s, w] = b.userData; b.position.set(x + p * e, y + q * e, z + s * e); b.scale.setScalar(w * (.35 + r) * (k < .25 ? k * 4 : (1 - k) * 1.33)); b.rotation.set(k * 3, a1(b) + k * 2, 0); }); }).then(() => L.forEach(b => this.fx.remove(b)));
   }
-  flash(o) { const w = memo('white', () => new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); o.body.traverse(q => { if (q.isMesh) q.material = w; }); this.tween(85, () => {}).then(() => { o.m = null; const u = this.S.units.find(q => q.id === o.id); if (u) this.dress(u, o); else o.body.traverse(q => { if (q.isMesh) q.material = mat; }); }); }
+  flash(o) { const w = memo('white', () => new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); o.body.traverse(q => { if (q.isMesh && !q.userData.glow) q.material = w; }); this.tween(85, () => {}).then(() => { o.m = null; const u = this.who(o.id); if (u) this.dress(u, o); else o.body.traverse(q => { if (q.isMesh && !q.userData.glow) q.material = mat; }); }); }
   /** the wood catches fire, then `then` swaps the ground underneath the smoke */
   async blaze(x, y, then) {
     const L = Array.from({ length: 9 }, (_, i) => { const f = flame(), a = i * 2.4, r = .2 + (i % 3) * .3; f.position.set(x * T + Math.cos(a) * r, .05, y * T + Math.sin(a) * r); f.scale.setScalar(0); f.userData = [i * .05, .9 + (i * 7 % 5) * .16]; this.fx.add(f); return f; }); let puff = 0;
@@ -399,7 +423,7 @@ export class View {
   async play(ev) {
     const S = this.S;
     for (const e of ev) {
-      const u = e.u && S.units.find(q => q.id === e.u); let o = e.u && this.units.get(e.u);
+      const u = e.u && this.who(e.u); let o = e.u && this.units.get(e.u);
       switch (e.e) {
         case 'move': {
           if (!o) break; const p = e.path, seen = p.some(([x, y]) => this.sees(x, y)); if (!seen) break; o.g.visible = true;
@@ -412,9 +436,9 @@ export class View {
         }
         case 'attack': {
           const d = this.units.get(e.d); if (!o || !d || !(o.g.visible || d.g.visible)) break;
-          const a = o.g.position.clone(), b = d.g.position.clone(), dir = b.clone().sub(a).setY(0).normalize(), gun = o.boat === 'bomber' || !o.boat && o.tribe === 'rachan' && o.type === 'catapult', _t = !e.back && this.talk(o, isGiant(o.type) ? .6 : .4, '!'), heavy = gun || isGiant(o.type) || !o.boat && o.type === 'catapult' && !['phidip', 'jamlaeng', 'yantra'].includes(o.tribe), breath = !o.boat && o.type === 'giant' && o.tribe === 'phidip', y0 = o.body.rotation.y; o.act = d.act = 1; this.face(o, dir.x, dir.z);
+          const a = o.g.position.clone(), b = d.g.position.clone(), dir = b.clone().sub(a).setY(0).normalize(), gun = o.boat === 'bomber' || !o.boat && o.tribe === 'rachan' && o.type === 'catapult', _t = !e.back && this.talk(o, isGiant(o.type) ? .6 : .4, '!'), heavy = gun || isGiant(o.type) || !o.boat && o.type === 'catapult' && !['phidip', 'jamlaeng', 'yantra', 'phran'].includes(o.tribe), breath = !o.boat && o.type === 'giant' && o.tribe === 'phidip', y0 = o.body.rotation.y; o.act = d.act = 1; this.face(o, dir.x, dir.z);
           if (e.far) {
-            const odd = ['takhon', 'phidip', 'jamlaeng', 'yantra'].includes(o.tribe), rock = gun || !o.boat && o.type === 'catapult' && !odd, magic = !o.boat && (breath || isGiant(o.type) || o.type === 'head' || o.type === 'bcatapult' || o.type === 'catapult' && !rock), m = new THREE.Mesh(rock ? memo('rk', () => new THREE.IcosahedronGeometry(.24, 0)) : magic ? memo('mg', () => new THREE.OctahedronGeometry(.22, 0)) : memo('ar', () => new THREE.ConeGeometry(.08, .6, 5).rotateX(Math.PI / 2)), memo('pj' + rock + magic, () => new THREE.MeshBasicMaterial({ color: rock ? '#5f6c7a' : magic ? '#8ff5e0' : '#fff3d0' }))), arm = !gun && o.body.userData.parts.Arm;
+            const odd = ['takhon', 'phidip', 'jamlaeng', 'yantra', 'phran'].includes(o.tribe), rock = gun || !o.boat && o.type === 'catapult' && !odd, magic = !o.boat && (breath || isGiant(o.type) || o.type === 'head' || o.type === 'bcatapult' || o.type === 'catapult' && !rock), m = new THREE.Mesh(rock ? memo('rk', () => new THREE.IcosahedronGeometry(.24, 0)) : magic ? memo('mg', () => new THREE.OctahedronGeometry(.22, 0)) : memo('ar', () => new THREE.ConeGeometry(.08, .6, 5).rotateX(Math.PI / 2)), memo('pj' + rock + magic, () => new THREE.MeshBasicMaterial({ color: rock ? '#5f6c7a' : magic ? '#8ff5e0' : '#fff3d0' }))), arm = !gun && o.body.userData.parts.Arm;
             await this.pose(o, 130, k => { this.squash(o, 1 - .16 * k); o.body.rotation.x = -.2 * k; if (arm) arm.rotation.x = -.35 * k; }); if (gun) { const s = o.g.scale.x; this.smoke(a.x + dir.x * .9 * s, .75, a.z + dir.z * .9 * s, 14, .7, '#f3efe6'); this.burst((a.x + dir.x) / T, (a.z + dir.z) / T, '#ffb13d', 8, .8); this.shake = .2; } sfx(gun ? 'cannon' : rock ? 'sling' : breath ? 'roar' : magic ? 'spell' : 'bow', { pan: this.pan01(a) });
             this.pose(o, 260, k => { this.squash(o, 1 + .14 * Math.exp(-k * 5) * Math.cos(k * 11)); o.body.rotation.x = .2 * (1 - k) ** 2; if (arm) arm.rotation.x = (k < .3 ? k / .3 : 1 - (k - .3) / .7) * 1.35; if (k >= 1) o.act = 0; }); this.fx.add(m); let n = 0;
             await this.tween(rock ? 420 : 240, k => { const q = new V3(a.x + (b.x - a.x) * k, 1 + Math.sin(k * Math.PI) * (rock ? 2.8 : .9), a.z + (b.z - a.z) * k); m.lookAt(q); m.position.copy(q); if (k * (breath ? 14 : 7) > n) { n++; this.smoke(q.x, q.y + (breath ? .3 : 0), q.z, breath ? 4 : 1, breath ? .5 : .12, breath ? (n % 2 ? '#63dd9c' : '#d2ffe0') : magic ? '#8ff5e0' : '#ffffff'); } }); this.fx.remove(m);
@@ -423,6 +447,7 @@ export class View {
             await this.pose(o, 120, k => { o.g.position.lerpVectors(a, back, ease(k)); this.squash(o, 1 - .24 * k); o.body.rotation.x = -.16 * k; }); sfx('swing', { pan: this.pan01(a) });
             await this.pose(o, 115, k => { o.g.position.lerpVectors(back, hit, k * k); o.g.position.y += Math.sin(k * Math.PI) * .55; this.squash(o, 1.16); o.body.rotation.x = -.16 + .62 * k; o.air = 1; });
           }
+          if (e.miss) { sfx('haunt'); this.float(b.x / T, b.z / T, 'ตัวปลอม!', 'soul'); this.smoke(b.x, .8, b.z, 14, 1, '#6a4bb0'); if (!e.far) { const f = o.g.position.clone(); await this.pose(o, 260, k => { o.g.position.lerpVectors(f, a, ease(k)); o.g.position.y = a.y + Math.sin(k * Math.PI) * .4; o.body.rotation.x = .4 * (1 - k); }); o.g.position.copy(a); o.body.rotation.x = 0; this.settle(o, .8); } this.turnTo(o, y0); break; }
           sfx('hit', { dmg: e.dmg, type: e.far ? '' : o.type, heavy, pan: this.pan01(b) }); this.flash(d); this.hurt(d, e.dmg); this.smoke(b.x, b.y + .7, b.z, 7, .55, '#ffe9a8'); this.burst(b.x / T, b.z / T, '#ffffff', 5, .8); this.shake = Math.max(this.shake, heavy ? .26 : .05 + e.dmg * .012);
           await this.tween(heavy ? 95 : 65, () => {});                                   // hit-stop
           this.pose(d, 300, k => { const q = Math.sin(Math.min(1, k * 1.15) * Math.PI) * (.2 + e.dmg * .018); d.g.position.set(b.x + dir.x * q, b.y, b.z + dir.z * q); this.squash(d, 1 - .24 * Math.exp(-k * 5) * Math.cos(k * 14)); d.body.rotation.x = -.3 * (1 - k) ** 2; if (k >= 1) { d.act = 0; d.g.position.copy(b); } });
@@ -438,6 +463,7 @@ export class View {
         case 'hurt': if (o?.g.visible) { sfx('hit', { dmg: e.dmg }); this.flash(o); this.hurt(o, e.dmg); await this.tween(260, () => {}); } break;
         case 'die': {
           if (!o) break; this.units.delete(e.u); o.el.remove(); if (!o.g.visible) { this.drop(o); break; } const p = o.g.position.clone(), s = o.g.scale.x, r = o.body.rotation.y; o.act = 1;
+          if (e.poof) { sfx('haunt'); this.smoke(p.x, .8, p.z, 16, 1, '#6a4bb0'); await this.pose(o, 180, k => { o.g.scale.set(s * (1 - k), s * (1 + k), s * (1 - k)); }); this.drop(o); break; }
           if (o.boat) {                              // goes down by the stern
             sfx('sink', { pan: this.pan01(p) }); let n = 0; await this.pose(o, 720, k => { o.g.position.y = p.y - k * k * 2.1; o.g.rotation.x = -.7 * ease(k); o.g.rotation.z = .3 * ease(k); if (k * 7 > n) { n++; this.smoke(p.x, -.25, p.z, 5, .6, '#d8f6ff'); } }); this.drop(o); await this.tween(90, () => {}); break;
           }
@@ -475,7 +501,7 @@ export class View {
         case 'heal': if (o?.g.visible) { this.float(u.x, u.y, '+' + e.n, 'heal'); sfx('heal'); this.nudge(e.u, .25, true); } break;
         case 'promote': if (o?.g.visible) { this.float(u.x, u.y, 'ทหารผ่านศึก', 'gold'); this.burst(u.x, u.y, '#ffd84a'); sfx('promote'); this.nudge(e.u, 1.1, true); await this.tween(300, () => {}); } break;
         case 'soul': if (e.p === this.viewer || this.viewer < 0) { this.float(e.x, e.y, '+1 วิญญาณ', 'soul'); sfx('spell'); } break;
-        case 'haunt': { const d = this.units.get(e.d); if (d?.g.visible) { const q = S.units.find(z => z.id === e.d); sfx('haunt'); this.smoke(q.x * T, .6, q.y * T, 12, .9, '#a8f5e2'); this.float(q.x, q.y, 'ขยับไม่ได้!', 'soul'); d.act = 1; await this.pose(d, 460, k => { d.body.rotation.y = .62 + Math.sin(k * 32) * .3 * (1 - k); if (k >= 1) d.act = 0; }); } break; }
+        case 'haunt': { const d = this.units.get(e.d), q = d?.g.visible && S.units.find(z => z.id === e.d); if (q) { sfx(e.root ? 'rise' : 'haunt'); this.smoke(q.x * T, .6, q.y * T, 12, .9, e.root ? '#c9532f' : '#a8f5e2'); if (e.root) this.roots(q.x, q.y); this.float(q.x, q.y, 'ขยับไม่ได้!', 'soul'); d.act = 1; await this.pose(d, 460, k => { d.body.rotation.y = .62 + Math.sin(k * 32) * .3 * (1 - k); if (k >= 1) d.act = 0; }); } break; }
         case 'split': {        // the head lifts off, turns once in the air, and glides to its own tile
           const h = S.units.find(q => q.id === e.h); if (!u || !h || !o?.g.visible) { this.sync(); break; } const p = o.g.position.clone(); o.act = 1;
           await this.pose(o, 300, k => { o.body.rotation.z = Math.sin(k * 40) * .07 * k; this.squash(o, 1 - .14 * k); }); sfx('split', { pan: this.pan01(p) }); this.talk(o, 1, 'split'); this.drop(o); this.units.delete(u.id); const b = this.addUnit(u), n = this.addUnit(h), to = this.spot(h); n.act = b.act = 1; n.g.visible = true; this.smoke(p.x, p.y + 1, p.z, 10, .6, '#9ff0c4'); this.burst(p.x / T, p.z / T, '#a62f38', 7, 1);
@@ -499,8 +525,9 @@ export class View {
         }
         case 'toll': if (this.sees(e.x, e.y)) { sfx('grave'); this.shake = .3; let n = 0; await this.tween(380, k => { if (k * 5 > n) { n++; const r = (e.r + .5) * T * n / 5; for (let i = 0; i < 8 + n * 3; i++) { const a = i / (8 + n * 3) * 6.283; this.smoke(e.x * T + Math.cos(a) * r, .3, e.y * T + Math.sin(a) * r, 1, .4, i % 2 ? '#f4cf7a' : '#ffffff'); } } }); } break;
         case 'power': {        // each beast shows its skill in its own way, then the results follow
-          if (!u || !o?.g.visible) break; const p = o.g.position.clone(), K = e.id, c = { yarcher: '#a8fff3', ygiant: '#a8fff3', ygiant2: '#f4cf7a', bwarrior: '#ffffff', barcher: '#ffe07a', brider: '#ffc94a', bdefender: '#4dbe86', bswordsman: '#8a5a3a', bcatapult: '#9fd84a', bknight: '#ffc94a', bgiant: '#6fd6e8' }[K], y0 = o.body.rotation.y; o.act = 1; this.float(u.x, u.y, POWERS[K].name + '!', 'gold'); this.talk(o, .9, '!');
-          sfx({ yarcher: 'bow', ygiant: 'spell', ygiant2: 'swing', bwarrior: 'leap', barcher: 'heal', brider: 'promote', bdefender: 'capture', bswordsman: 'swing', bcatapult: 'spell', bknight: 'roar', bgiant: 'wave' }[K], { pan: this.pan01(p) });
+          if (!u || !o?.g.visible) break; const p = o.g.position.clone(), K = e.id, c = { yarcher: '#a8fff3', ygiant: '#a8fff3', ygiant2: '#f4cf7a', bwarrior: '#ffffff', barcher: '#ffe07a', brider: '#ffc94a', bdefender: '#4dbe86', bswordsman: '#8a5a3a', bcatapult: '#9fd84a', bknight: '#ffc94a', bgiant: '#6fd6e8', pgcrag: '#ffb13d', pgwhale: '#bfe6ff', pgcat: '#9a6be8', pgforge: '#ff8a1f', pggrove: '#e2603a', peclipse: '#ffc23a', pgiant: '#ffc23a', pcatapult: '#ffe29a' }[K], y0 = o.body.rotation.y; o.act = 1; this.float(u.x, u.y, POWERS[K].name + '!', 'gold'); this.talk(o, .9, '!');
+          sfx({ yarcher: 'bow', ygiant: 'spell', ygiant2: 'swing', bwarrior: 'leap', barcher: 'heal', brider: 'promote', bdefender: 'capture', bswordsman: 'swing', bcatapult: 'spell', bknight: 'roar', bgiant: 'wave', pgcrag: 'roar', pgwhale: 'wave', pgcat: 'haunt', pgforge: 'roar', pggrove: 'promote', peclipse: 'roar', pgiant: 'spell', pcatapult: 'heal' }[K], { pan: this.pan01(p) });
+          if (K[0] === 'p') { await this.beastSkill(u, o, K, e, c, y0, p); break; }
           if (K[0] === 'y') { const big = K !== 'yarcher'; await this.pose(o, big ? 420 : 200, k => { o.g.position.y = p.y + Math.sin(k * Math.PI) * (big ? .9 : .3); o.body.rotation.y = y0 + (big ? ease(k) * Math.PI * 2 : 0); this.squash(o, 1 + .14 * Math.sin(k * Math.PI)); }); o.g.position.copy(p); o.body.rotation.set(0, y0, 0); this.touch(o, 1); this.settle(o, .7); break; }
           const spin = K === 'bswordsman', wide = ['bcatapult', 'bgiant'].includes(K); let n = 0;
           await this.pose(o, 260, k => { this.squash(o, 1 - .28 * k); if (K === 'bknight') o.body.rotation.x = -.3 * k; }); if (['bknight', 'bgiant'].includes(K)) this.shake = K === 'bgiant' ? .4 : .24;
@@ -508,13 +535,39 @@ export class View {
             if (k * 5 > n) { n++; const r = (wide ? 2.4 : 1.35) * T * n / 5; for (let i = 0; i < 7 + n * 2; i++) { const a = i / (7 + n * 2) * 6.283 + n; this.smoke(p.x + Math.cos(a) * r, K === 'bgiant' ? .35 : .25, p.z + Math.sin(a) * r, K === 'bgiant' ? 2 : 1, .4, i % 3 ? c : '#ffffff'); } } });
           for (const [x, y] of e.on) this.burst(x, y, c, 8, .8); o.body.rotation.set(0, y0, 0); o.g.position.copy(p); this.settle(o, .8); await this.tween(120, () => {}); break;
         }
-        case 'ready': if (o?.g.visible) { this.float(u.x, u.y, 'เดินได้อีก!', 'gold'); sfx('heal'); this.nudge(e.u, .5, true); await this.tween(120, () => {}); } break;
+        case 'ready': if (o?.g.visible) { this.dress(u, o); this.float(u.x, u.y, e.both ? 'ลุยอีกรอบ!' : 'เดินได้อีก!', 'gold'); sfx('heal'); this.nudge(e.u, .5, true); await this.tween(120, () => {}); } break;
         case 'guard': if (o?.g.visible) { this.float(u.x, u.y, 'ป้องกัน +50%', 'heal'); this.smoke(o.g.position.x, .5, o.g.position.z, 8, .8, '#4dbe86'); if (u) this.dress(u, o); await this.tween(90, () => {}); } break;
         case 'shift': {        // spins up in a whirl of petals and lands in the other body
           if (!u || !o?.g.visible) { this.sync(); break; } const p = o.g.position.clone(), s = o.g.scale.x; o.act = 1; sfx('shift', { pan: this.pan01(p) }); let n = 0;
           await this.pose(o, 300, k => { o.body.rotation.y = .62 + k * k * 9; o.g.position.y = p.y + k * .5; const w = 1 - .75 * k * k; o.g.scale.set(s * w, s * (1 + .25 * k), s * w); if (k * 4 > n) { n++; this.smoke(p.x, p.y + .3 + n * .25, p.z, 6, .8, n % 2 ? '#f58fb8' : '#ffe07a'); } }); this.drop(o); this.units.delete(u.id);
           const w = this.addUnit(u), q = this.spot(u); w.act = 1; w.g.visible = true; this.burst(p.x / T, p.z / T, '#ee7fae', 16, 1); this.burst(p.x / T, p.z / T, '#4dbe86', 8, .6); this.talk(w, .8);
           await this.pose(w, 340, k => { const v = 1 - Math.exp(-k * 6) * Math.cos(k * 14); w.body.rotation.y = .62 + (1 - k) ** 3 * 7; w.g.position.y = q.y + .5 * (1 - k) ** 2; w.g.scale.setScalar(q.s * Math.max(.1, v)); }); w.g.scale.setScalar(q.s); w.g.position.y = q.y; w.body.rotation.y = .62; this.settle(w, .82); await this.tween(90, () => {}); break;
+        }
+        case 'catch': {       // the noose flies out, tightens, and the beast changes sides
+          const w = this.units.get(e.w), n = S.units.find(q => q.id === e.n); if (!o?.g.visible && !w?.g.visible) { this.sync(); break; } if (!w || !o) { this.sync(); break; } const a = o.g.position.clone(), b = w.g.position.clone(), R = new THREE.Group(), cord = glowing('#ffe29a'); o.act = w.act = 1; this.face(o, b.x - a.x, b.z - a.z); sfx('noose', { pan: this.pan01(a) });
+          for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(memo('ns', () => new THREE.TorusGeometry(.8, .055, 5, 22).rotateX(Math.PI / 2)), cord); r.position.y = (i - 1) * .22; r.visible = !i; R.add(r); } const rope = new THREE.Mesh(memo('rp', () => new THREE.BoxGeometry(.06, .06, 1)), cord); this.fx.add(R, rope);
+          const tie = () => { const p = new V3(a.x, a.y + 1, a.z); rope.position.lerpVectors(p, R.position, .5); rope.scale.z = Math.max(.01, p.distanceTo(R.position)); rope.lookAt(R.position); };
+          await this.pose(o, 330, k => { const q = ease(k); R.position.set(a.x + (b.x - a.x) * q, a.y + 1.5 + Math.sin(k * Math.PI) * 1 - .8 * q, a.z + (b.z - a.z) * q); R.rotation.y = k * 9; this.squash(o, 1 + .15 * Math.sin(k * Math.PI)); tie(); }); R.children.forEach(r => (r.visible = true));
+          await this.pose(w, 620, k => { R.scale.set(1.2 - .5 * k, 1, 1.2 - .5 * k); w.body.rotation.z = Math.sin(k * 44) * .16 * (1 - k); w.g.position.y = b.y + Math.abs(Math.sin(k * 16)) * .16 * (1 - k); tie(); }); this.fx.remove(R, rope); this.sync(); this.burst(b.x / T, b.z / T, '#ffe29a', 20, .9); this.smoke(b.x, .5, b.z, 12, .9, '#ffd873'); sfx('promote'); this.settle(o, .8); this.turnTo(o, .62);
+          if (n) { this.float(n.x, n.y, 'จับ' + unitDef(n.type, 'phran').name + 'ได้แล้ว!', 'gold'); this.nudge(n.id, .9, true); } say('phran/catch', { chance: n?.type === LEGEND ? 1 : .8, hold: 1.5 }); if (n?.type === LEGEND) this.shake = .4; await this.tween(460, () => {}); break;
+        }
+        case 'grow': {        // a whirl of leaves, and something much larger stands there
+          if (!u || !o?.g.visible) { this.sync(); break; } const p = o.g.position.clone(), s = o.g.scale.x; o.act = 1; sfx('shift', { pan: this.pan01(p) }); let n = 0;
+          await this.pose(o, 420, k => { o.body.rotation.y = .62 + k * k * 11; o.g.position.y = p.y + k * .5; o.g.scale.setScalar(s * (1 + .5 * k)); if (k * 5 > n) { n++; this.smoke(p.x, p.y + n * .3, p.z, 8, .9, n % 2 ? '#e2603a' : '#ffc94a'); } }); this.drop(o); this.units.delete(u.id); const w = this.addUnit(u), q = this.spot(u); w.act = 1; w.g.visible = true; sfx('roar', { pan: this.pan01(p) }); this.shake = .25; this.burst(u.x, u.y, '#ffc94a', 22, 1.1);
+          await this.pose(w, 420, k => { const v = 1 - Math.exp(-k * 6) * Math.cos(k * 14); w.g.position.set(q.x, q.y + .5 * (1 - k) ** 2, q.z); w.g.scale.setScalar(q.s * Math.max(.1, v)); }); w.g.scale.setScalar(q.s); w.g.position.set(q.x, q.y, q.z); this.settle(w, .8); this.float(u.x, u.y, unitDef(u.type, 'phran').name + 'โตเต็มวัย!', 'gold'); if (u.p === this.viewer) say('phran/grow', { chance: .8, hold: 1.5 }); await this.tween(260, () => {}); break;
+        }
+        case 'wild': if (u && this.sees(u.x, u.y)) { this.sync(); this.smoke(u.x * T, .4, u.y * T, 10, .8, '#c9a27a'); this.nudge(u.id, .6, true); } break;
+        case 'veil': { const L = [e.u, ...e.who].map(id => S.units.find(q => q.id === id)).filter(Boolean); if (!L.some(q => this.sees(q.x, q.y))) { this.sync(); break; } for (const q of L) this.smoke(q.x * T, .7, q.y * T, 18, 1.2, '#4a3580'); await this.tween(170, () => {}); this.sync(); for (const q of L) { this.smoke(q.x * T, .5, q.y * T, 10, .9, '#9a6be8'); this.nudge(q.id, .5, true); } sfx('haunt'); await this.tween(300, () => {}); break; }
+        case 'spew': await this.spew(e, o, u); break;
+        case 'clap': await this.clap(e, o, u); break;
+        case 'bite': {
+          const L = e.who.map(id => this.units.get(id)).filter(Boolean); if (!this.sees(e.x, e.y) && !o?.g.visible) { this.sync(); break; } this.shake = .5; sfx('quake'); for (const [x, y] of e.tiles) this.smoke(x * T, .2, y * T, 5, .8, '#8a5a36');
+          await this.tween(420, k => L.forEach((q, i) => { q.g.position.y += Math.sin(k * 30 + i) * .02; })); await bite(this, KIT, L.map(q => this.cast(q)), e.dmg); this.sync(); this.shake = .5; sfx('hit', { dmg: 20, heavy: 1 }); for (const [x, y] of e.tiles) this.smoke(x * T, .5, y * T, 5, 1, '#8a5a36'); this.float(e.x, e.y, 'แผ่นดินหายไป!', 'gold'); await this.tween(420, () => {}); break;
+        }
+        case 'spit': {        // the land drops back into place
+          this.sync(); if (!e.tiles.some(([x, y]) => this.sees(x, y))) break; const L = e.who.map(id => [this.units.get(id), S.units.find(q => q.id === id)]).filter(([q, w]) => q && w && q.g.visible), P = L.map(([q]) => q.g.position.clone()), slab = new THREE.Group(); for (const [x, y] of e.tiles) { const m = new THREE.Mesh(memo('sb', () => new THREE.BoxGeometry(T * .98, .6, T * .98)), memo('sbm', () => new THREE.MeshLambertMaterial({ color: '#8fae62' }))), r = new THREE.Mesh(memo('sb2', () => new THREE.ConeGeometry(1.2, 2, 5).rotateX(Math.PI)), memo('sbm2', () => new THREE.MeshLambertMaterial({ color: '#7a4e30', flatShading: true }))); m.position.set(x * T, 0, y * T); r.position.y = -1.2; m.add(r); slab.add(m); } this.fx.add(slab); L.forEach(([q]) => (q.act = 1)); sfx('leap');
+          await this.tween(430, k => { const h = 11 * (1 - k * k); slab.position.y = h - .25; L.forEach(([q], i) => (q.g.position.y = P[i].y + h)); }); this.fx.remove(slab); this.shake = .6; sfx('quake'); for (const [x, y] of e.tiles) { this.smoke(x * T, .15, y * T, 8, 1.1, '#c9ae86'); this.burst(x, y, '#8a5a36', 5, .5); }
+          await this.tween(360, k => L.forEach(([q], i) => { q.g.position.y = P[i].y + Math.sin(k * Math.PI) * .9; q.body.rotation.z = Math.sin(k * 12 + i) * .3 * (1 - k); })); L.forEach(([q], i) => { q.g.position.copy(P[i]); q.body.rotation.z = 0; this.settle(q, .7); }); await this.tween(200, () => {}); break;
         }
         case 'join': {
           const n = this.units.get(e.h); if (!u || !n || !o?.g.visible) { this.sync(); break; } const a = n.g.position.clone(), p = o.g.position.clone(); n.act = o.act = 1;
@@ -532,10 +585,54 @@ export class View {
     }
     this.sync();
   }
+  /** lean in for a big moment; the returned function lets go again */
+  near(x, y, z = 5) { if (this.zoom <= z || this.viewer >= 0 && !this.sees(Math.round(x), Math.round(y))) return () => {}; const p = this.center.clone(), w = this.zoom; this.focus(x, y, z); return () => { this.goal = { p, z: w }; }; }
+  /** maple roots burst out round a tile and sink back */
+  roots(x, y) {
+    const g = new THREE.Group(), geo = memo('rt', () => new THREE.ConeGeometry(.13, 1.5, 5).translate(0, .6, 0)), lf = memo('rtl', () => new THREE.OctahedronGeometry(.2, 0)); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, m = new THREE.Mesh(geo, memo('rtm', () => new THREE.MeshLambertMaterial({ color: '#6a4c38', flatShading: true }))), l = new THREE.Mesh(lf, glowing(i % 2 ? '#d8452f' : '#f0803a')); m.position.set(Math.cos(a) * .78, 0, Math.sin(a) * .78); m.rotation.set(-Math.sin(a) * .5, 0, Math.cos(a) * .5); l.position.y = 1.3; m.add(l); g.add(m); }
+    g.position.set(x * T, 0, y * T); this.fx.add(g); this.tween(1100, k => { const q = k < .25 ? 1 - (1 - k * 4) ** 3 : k > .75 ? 1 - (k - .75) * 4 : 1; g.scale.set(1, Math.max(.01, q), 1); g.rotation.y = k * .8; }).then(() => this.fx.remove(g));
+  }
+  /** wind-up and the sweep of a hunter's or a beast's skill; what it does to others follows as its own events */
+  async beastSkill(u, o, K, e, c, y0, p) {
+    const at0 = e.on[0], d = { x: at0[0], y: at0[1] }, line = K === 'pgcrag' || K === 'pgforge', R = line ? ray(this.S, u, d) : [], go = line || K === 'peclipse' ? this.near(line ? (u.x + d.x) / 2 : u.x, line ? (u.y + d.y) / 2 : u.y, K === 'peclipse' ? 4.2 : 5) : () => {}; if (POWERS[K].pick) this.face(o, d.x - u.x, d.y - u.y);
+    await this.pose(o, 300, k => { this.squash(o, 1 - .24 * k); o.body.rotation.x = (line || K === 'peclipse' ? -.34 : -.1) * k; o.g.position.y = p.y + (K === 'pgcrag' ? .5 * Math.sin(k * Math.PI / 2) : 0); });
+    if (K === 'pgcrag') {
+      await this.pose(o, 90, k => { o.body.rotation.x = -.34 + .6 * k; o.g.position.y = p.y + .5 * (1 - k); }); sfx('quake'); this.shake = .5; this.smoke(p.x, .1, p.z, 14, 1.2, '#c9ae86'); const W = R.map(t => { const m = new THREE.Mesh(envGeo('rockwall'), mat); m.position.set(t.x * T, isWater(t) ? -.4 : 0, t.y * T); m.rotation.y = hash(t.x, t.y) * 6; m.scale.setScalar(.001); this.fx.add(m); return m; }); let n = 0;
+      await this.pose(o, 620, k => { W.forEach((m, i) => { const q = Math.max(0, Math.min(1, k * 2.6 - i * .5)); m.scale.set(1, Math.max(.001, q * 1.25 - .25 * q * q * q), 1); if (q > 0 && n === i) { n++; this.smoke(m.position.x, .3, m.position.z, 12, 1.1, '#a89a8c'); this.burst(R[i].x, R[i].y, '#ffb13d', 10, .8); this.shake = .4; } }); o.body.rotation.x = .26 * (1 - k); }); this.tween(900, () => {}).then(() => W.forEach(m => this.fx.remove(m)));
+    } else if (K === 'pgforge') {
+      sfx('burn', { pan: this.pan01(p) }); this.shake = .3; const end = R.at(-1), dx = end.x * T - p.x, dz = end.y * T - p.z, L = Array.from({ length: 30 }, (_, i) => { const m = new THREE.Mesh(memo('fb', () => new THREE.IcosahedronGeometry(.34, 0)), glowing(['#ff5a1f', '#ffa02e', '#ffe27a'][i % 3])); m.scale.setScalar(0); this.fx.add(m); return m; });
+      await this.pose(o, 820, k => { o.body.rotation.x = .16 + Math.sin(k * 60) * .03; L.forEach((m, i) => { const q = (k * 2.2 + i / 30) % 1, w = k < .1 ? k * 10 : k > .8 ? (1 - k) * 5 : 1; m.position.set(p.x + dx * (.16 + .9 * q) + (hash(i, 1) - .5) * q * 1.3, .8 - q * .3 + hash(i, 2) * q * .8, p.z + dz * (.16 + .9 * q) + (hash(i, 3) - .5) * q * 1.3); m.scale.setScalar(w * (.35 + q * 1.3) * (q > .85 ? (1 - q) * 6.6 : 1)); m.rotation.set(k * 9 + i, i, 0); }); }); L.forEach(m => this.fx.remove(m)); for (const t of R) this.smoke(t.x * T, .3, t.y * T, 7, .9, '#ff8a1f');
+    } else {
+      const wide = K === 'pggrove' || K === 'pcatapult', r = K === 'pggrove' ? 2.4 : 1.3; let n = 0; if (K === 'peclipse') { this.shake = .35; sfx('quake'); }
+      await this.pose(o, K === 'peclipse' ? 760 : 460, k => { this.squash(o, 1 + .18 * Math.sin(k * Math.PI)); o.body.rotation.x = (K === 'peclipse' ? -.34 + .5 * k : -.1 * (1 - k)); if (k * 5 > n) { n++; const q = r * T * n / 5; for (let i = 0; i < 8 + n * 2; i++) { const a = i / (8 + n * 2) * 6.283 + n; this.smoke(p.x + Math.cos(a) * q, wide ? .4 : .7, p.z + Math.sin(a) * q, 1, .45, i % 3 ? c : '#ffffff'); } } });
+    }
+    o.body.rotation.set(0, line || POWERS[K].pick ? o.body.rotation.y : y0, 0); o.g.position.copy(p); this.settle(o, .8); this.turnTo(o, y0); await this.tween(90, () => {}); go();
+  }
+  /** the sky whale gulps somebody down and spits them at somebody else */
+  async spew(e, o, u) {
+    const d = this.units.get(e.d), q = this.S.units.find(z => z.id === e.d); if (!o || !d || !(o.g.visible || d.g.visible)) { this.sync(); return; } const a = o.g.position.clone(), b = d.g.position.clone(), s = d.g.scale.x, near = a.clone().lerp(b, .72), y0 = o.body.rotation.y, go = this.near(b.x / T, b.z / T, 5); o.act = d.act = 1; this.face(o, b.x - a.x, b.z - a.z); sfx('wave', { pan: this.pan01(a) });
+    await this.pose(o, 420, k => { const w = ease(k); o.g.position.lerpVectors(a, near, w); o.g.position.y = a.y + Math.sin(k * Math.PI) * 1.2; o.body.rotation.x = .5 * Math.sin(k * Math.PI); const z = Math.max(0, k * 2 - 1); d.g.position.set(b.x + (near.x - b.x) * z, b.y + z * 1.1, b.z + (near.z - b.z) * z); d.g.scale.setScalar(s * (1 - .92 * z)); d.body.rotation.y += .2; }); d.g.visible = false; sfx('bite'); this.smoke(near.x, 1, near.z, 12, .9, '#e4ecfa');
+    await this.pose(o, 420, k => { this.squash(o, 1 - .12 * Math.sin(k * 12)); o.g.position.y = near.y + .5 * k; }); const to = new V3(e.to[0] * T, 0, e.to[1] * T), h = o.g.position.clone(); this.face(o, to.x - h.x, to.z - h.z); d.g.visible = true; sfx('cannon', { pan: this.pan01(h) }); this.smoke(h.x, 1.3, h.z, 12, .8, '#bfe6ff');
+    await this.tween(300, k => { d.g.position.set(h.x + (to.x - h.x) * k, 1.4 * (1 - k) + Math.sin(k * Math.PI) * 1.1, h.z + (to.z - h.z) * k); d.g.scale.setScalar(s * Math.min(1, .2 + k * 1.4)); d.body.rotation.x = k * 12.566; }); d.body.rotation.x = 0; this.shake = .3; this.burst(e.to[0], e.to[1], '#7fc8f5', 18, .8); this.smoke(to.x, .4, to.z, 14, 1.1, '#e4ecfa'); if (q) { const z = this.spot(q); d.g.position.set(z.x, z.y, z.z); d.g.scale.setScalar(z.s); } this.settle(d, .6);
+    await this.pose(o, 300, k => { o.g.position.lerpVectors(h, a, ease(k)); }); o.g.position.copy(a); this.settle(o, .85); this.turnTo(o, y0); go();
+  }
+  /** Hands of Night: two claws tear through the sky, take two enemies and clap them together */
+  async clap(e, o, u) {
+    const d = this.units.get(e.d), w = e.o && this.units.get(e.o); if (!d || !(o?.g.visible || d.g.visible)) { this.sync(); return; }
+    const L = [[d, e.from, -1], ...(w ? [[w, e.at, 1]] : [])].map(([q, [x, y], s]) => ({ q, s, x: x * T, z: y * T, y: q.g.position.y, k: q.g.scale.x, r: q.body.rotation.y })), mid = w ? new V3((L[0].x + L[1].x) / 2, 0, (L[0].z + L[1].z) / 2) : new V3(L[0].x, 0, L[0].z), go = this.near(mid.x / T, mid.z / T, 5), ax = w ? new V3(L[1].x - L[0].x, 0, L[1].z - L[0].z).normalize() : new V3(1, 0, 0);
+    for (const t of L) { t.g = unitGroup('phran', 'claw'); t.g.traverse(m => (m.castShadow = true)); t.g.scale.setScalar(1.9); t.g.rotation.y = Math.atan2(ax.x * t.s, ax.z * t.s) * .4 + .7 + t.s * .5; t.rift = new THREE.Mesh(memo('rf', () => new THREE.SphereGeometry(1, 14, 8).scale(1.5, .16, .6)), glowing('#0c0a18')); const rim = new THREE.Mesh(memo('rf2', () => new THREE.TorusGeometry(1, .07, 5, 24).rotateX(Math.PI / 2).scale(1.55, 1, .64)), glowing('#ffe29a')); t.rift.add(rim); t.rift.rotation.y = .78; t.rift.position.set(t.x, 6.2, t.z); t.g.position.set(t.x, 7, t.z); t.g.visible = false; t.q.act = 1; this.fx.add(t.g, t.rift); }
+    sfx('shift'); await this.tween(240, k => L.forEach(t => t.rift.scale.setScalar(out3(k)))); sfx('roar'); L.forEach(t => (t.g.visible = true));
+    await this.tween(260, k => L.forEach(t => { t.g.position.y = 7 - 5.3 * k * k; })); this.shake = .35; sfx('hit', { dmg: 12, heavy: 1 }); L.forEach(t => this.smoke(t.x, .2, t.z, 10, 1, '#c9ae86'));
+    await this.tween(360, k => L.forEach(t => { const h = 2.3 * ease(k); t.g.position.y = 1.7 + h; t.q.g.position.y = t.y + h; t.g.position.x = t.x + ax.x * t.s * .7 * k; t.g.position.z = t.z + ax.z * t.s * .7 * k; t.q.g.position.x = t.g.position.x; t.q.g.position.z = t.g.position.z; t.q.body.rotation.z = Math.sin(k * 30) * .12; t.rift.scale.setScalar(1 - k); }));
+    const P = L.map(t => t.g.position.clone()); await this.tween(130, k => L.forEach((t, i) => { const tx = mid.x + ax.x * t.s * (w ? .55 : 0), tz = mid.z + ax.z * t.s * (w ? .55 : 0), q = k * k; t.g.position.set(P[i].x + (tx - P[i].x) * q, P[i].y - (w ? 0 : 2.3 * q), P[i].z + (tz - P[i].z) * q); t.q.g.position.set(t.g.position.x, t.g.position.y - 1.7 + t.y, t.g.position.z); }));
+    this.shake = .7; sfx('quake'); sfx('hit', { dmg: 22, heavy: 1 }); this.burst(mid.x / T, mid.z / T, '#ffc23a', 26, w ? 3.2 : .8); this.burst(mid.x / T, mid.z / T, '#b9aeff', 16, w ? 3.2 : .8); this.smoke(mid.x, w ? 3 : .5, mid.z, 20, 1.8, '#ffe29a'); await this.tween(110, () => {});
+    const to = L.map(t => { const z = this.S.units.find(q => q.id === t.q.id); return z ? this.spot(z) : { x: t.x, y: t.y, z: t.z, s: t.k }; }), F = L.map(t => t.q.g.position.clone()), G = L.map(t => t.g.position.clone());
+    await this.tween(330, k => L.forEach((t, i) => { t.q.g.position.set(F[i].x + (to[i].x - F[i].x) * k, F[i].y + (to[i].y - F[i].y) * k * k, F[i].z + (to[i].z - F[i].z) * k); t.q.body.rotation.z = (1 - k) * 1.4 * t.s; t.g.position.y = G[i].y + 6 * k * k; t.g.scale.setScalar(1.9 * (1 - k * .6)); })); L.forEach((t, i) => { this.fx.remove(t.g, t.rift); t.q.body.rotation.z = 0; t.q.g.position.set(to[i].x, to[i].y, to[i].z); this.settle(t.q, .6); }); await this.tween(90, () => {}); go();
+  }
   /** what the pocket worlds need to know about a unit */
   cast(o, u) { const d = unitDef(o.type, o.tribe); return { tribe: o.tribe, type: o.type, name: d.name, max: u?.max || d.hp, big: isGiant(o.type) }; }
   turnTo(o, r) { const a = o.body.rotation.y, d = Math.atan2(Math.sin(r - a), Math.cos(r - a)); this.tween(150, k => { o.body.rotation.y = a + d * ease(k); }); }
-  hurt(o, n) { const p = o.g.position; this.float(p.x / T, p.z / T, '−' + n, 'dmg'); const u = this.S.units.find(q => q.id === o.id); if (u) this.dress(u, o); }
+  hurt(o, n) { const p = o.g.position; this.float(p.x / T, p.z / T, '−' + n, 'dmg'); const u = this.who(o.id); if (u) this.dress(u, o); }
 
   frame(dt) {
     this.time += dt; const t = this.time; this.ground.tick(dt); this.clouds.tick(t);
@@ -550,7 +647,8 @@ export class View {
         const ph = (t * .34 + o.seed) % 1, j = o.ready && ph < .13 ? Math.sin(ph / .13 * Math.PI) : 0, pick = o.id === this.selId && o.ready ? Math.abs(Math.sin(t * 5)) : 0;
         o.body.position.y = Math.max(j * .17, pick * .2); this.squash(o, 1 + Math.sin(s) * .014 + Math.max(j, pick) * .07 - (pick && pick < .3 ? (.3 - pick) * .3 : 0));
       } else o.body.position.y = 0;
-      H('Head', Math.sin(s) * .014 + A * .05); if (P.Head) P.Head.rotation.y = Math.sin(t * .8 + o.seed * 3) * Math.max(0, Math.sin(t * .37 + o.seed * 2) - .4) * .75;
+      if (P.fxCore) { if (P.Tail) P.Tail.rotation.y = Math.sin(t * 1.6 + o.seed) * .12; if (P.Cloud) o.body.position.y += Math.sin(s * .8) * .06 + .04; const w = Math.sin(s * .9) * .07; H('ClawL', w); H('ClawR', w); H('fxClaw', w); }      // glowing eyes sit in their own part, so these heads stay still
+      else H('Head', Math.sin(s) * .014 + A * .05); if (P.Head && !P.fxCore) P.Head.rotation.y = Math.sin(t * .8 + o.seed * 3) * Math.max(0, Math.sin(t * .37 + o.seed * 2) - .4) * .75;
       H('HandL', Math.sin(s + 1) * .022 + A * .2, -A * .5); H('HandR', Math.sin(s + 2) * .022 + A * .2, -A * .5); H('FootL', A * .06, A * .55); H('FootR', A * .06, -A * .4);
       H('LegFL', 0, -A * .55); H('LegFR', 0, -A * .4); H('LegBL', 0, A * .5); H('LegBR', 0, A * .62);
       if (P.Trunk) P.Trunk.rotation.x = Math.sin(t * 1.4 + o.seed) * .09 - A * .5; if (P.Orbit) P.Orbit.rotation.y = t * 1.5; if (P.WingL) { const w = Math.sin(s * .9) * .07 + A * Math.sin(t * 17) * .5; P.WingL.rotation.z = w; P.WingR.rotation.z = -w; } if (P.Orbit && !P.FootL) o.body.position.y += Math.sin(s) * .07 + .05; o.body.rotation.z = o.haunt ? Math.sin(t * 9 + o.seed) * .05 : 0;

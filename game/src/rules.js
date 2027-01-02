@@ -88,9 +88,28 @@ export const TRIBES = {
       ['จุดอ่อน: ต้องวางแผน', 'ทหารส่วนใหญ่แรงเมื่ออยู่ถูกที่ ถ้าโดนบุกกระจายจะเสียเปรียบ'],
     ],
   },
+  phran: {
+    name: 'นักล่า', title: 'เผ่านักล่าอสูร', color: '#e6b422', ground: '#8fa866', tech: 'hunting', special: true, stars: 11,
+    desc: 'พรานป่าเมเปิลแดงที่ไม่ฆ่าอสูร แต่จับมาเลี้ยงจนโต อสูรป่าจะเดินอยู่บนแผนที่ตั้งแต่ตาแรก ใครจับได้มากกว่า กองทัพยิ่งน่ากลัว',
+    rate: { animal: 1.3, forest: 1.15, fruit: 1.2 }, cities: ['เขี้ยวแดง', 'ดงเมเปิล', 'ผาอสูร', 'ถ้ำกระดูก', 'ทุ่งล่า', 'รอยเล็บ', 'หุบคำราม', 'ตะวันดับ', 'โป่งเถื่อน', 'ขลุ่ยลม'],
+    skills: [
+      ['จับอสูร', 'พรานบ่วงที่อยู่ติดอสูรป่าเลือดเหลือครึ่งเดียวหรือน้อยกว่า กดจับมาเป็นพวกได้ อสูรไม่กินที่ในเมือง เลี้ยงได้ 2 ตัว บวกอีกเมืองละตัว'],
+      ['เลี้ยงจนโต', 'ลูกอสูรโตเต็มวัยเมื่ออยู่กับเราครบ 3 ตา หรือชนะ 1 ครั้ง โตแล้วใช้ท่าไม้ตายได้ ใช้แล้วพัก 3 ตา'],
+      ['ภูผา: พลิกแผ่นดิน', 'หินพุ่งเป็นแถว 3 ช่อง เจ็บ 5 และกระเด็นออกข้าง หินกลายเป็นกำแพงขวางทาง 2 ตา'],
+      ['เมฆา: กลืนแล้วคาย', 'กลืนศัตรู 1 ตัวแล้วคายใส่อีกตัว เจ็บ 5 กับ 4'],
+      ['เงา: สามเงา', 'แยกเป็น 3 ร่าง ตัวจริงมีตัวเดียวและเราเท่านั้นที่รู้ ใครตีโดนตัวปลอมเสียแรงฟรี'],
+      ['เตาไฟ: ลมหายใจภูเขาไฟ', 'พ่นไฟทะลุแถว 3 ช่อง เจ็บ 5 พื้นเป็นลาวา 2 ตา'],
+      ['พฤกษา: ป่าตื่น', 'รากไม้รัดศัตรูในระยะ 2 ช่อง ขยับไม่ได้ในตาถัดไป เพื่อนในวงฟื้นเลือด 4'],
+      ['ผู้กลืนตะวัน: กลืนแผ่นดิน', 'อสูรตำนาน มีตัวเดียวในแผนที่ กัดพื้นหายไป 9 ช่องพร้อมศัตรูทุกตัวบนนั้น โดนเผาในท้อง 2 ตา แล้วถูกคายกลับลงมา เว้นเมือง หมู่บ้าน และช่องที่มีเพื่อนเรา'],
+      ['รัตติ: หัตถ์ราตรี', 'กรงเล็บยักษ์คว้าศัตรู 2 ตัวในระยะ 3 ช่องมาตบใส่กัน เจ็บตัวละ 6'],
+      ['พรานขลุ่ย: เพลงปลุกอสูร', 'เป่าขลุ่ยให้อสูรที่ยืนติดกันเดินและตีได้อีกรอบ'],
+      ['เผ่าอื่นก็ล่าได้', 'เผ่าอื่นจับอสูรไม่ได้ แต่ล้มได้ รับ 3 ดาว ตัวตำนานได้ 10 ดาว'],
+      ['จุดอ่อน: ช่วงต้นบาง', 'ต้องแบ่งคนไปจับอสูร ถ้าโดนบุกเร็วก่อนอสูรโตจะลำบาก'],
+    ],
+  },
 };
 /** how each tribe likes to be played, and how hard it is to learn (1 to 3) */
-const PLAY = {kacha: ['บุกไวตั้งแต่ตาแรก',1],hemman: ['คุมภูเขาและแร่ ได้จอมดาบเร็ว',1],saharin: ['โตไวจากไร่และผลไม้',1],hedprai: ['ล่าสัตว์โตไว ซุ่มในป่า',1],takhon: ['ก่อกวนด้วยภูตและหลอกหลอน',3],phidip: ['รบยืดเยื้อ ยิ่งตายยิ่งมาก',2],rachan: ['ตั้งรับในค่าย แล้วสู้เป็นกลุ่ม',2],jamlaeng: ['พลิกแพลงด้วย 2 ร่างและสกิล',3],yantra: ['วางกับดัก แล้วกางอนาเขตปิดเกม',3]};
+const PLAY = {kacha: ['บุกไวตั้งแต่ตาแรก',1],hemman: ['คุมภูเขาและแร่ ได้จอมดาบเร็ว',1],saharin: ['โตไวจากไร่และผลไม้',1],hedprai: ['ล่าสัตว์โตไว ซุ่มในป่า',1],takhon: ['ก่อกวนด้วยภูตและหลอกหลอน',3],phidip: ['รบยืดเยื้อ ยิ่งตายยิ่งมาก',2],rachan: ['ตั้งรับในค่าย แล้วสู้เป็นกลุ่ม',2],jamlaeng: ['พลิกแพลงด้วย 2 ร่างและสกิล',3],yantra: ['วางกับดัก แล้วกางอนาเขตปิดเกม',3],phran: ['จับอสูร เลี้ยงให้โต แล้วปล่อยท่าไม้ตาย',2]};
 export const TRIBE_IDS = Object.keys(TRIBES); for (const t of TRIBE_IDS) [TRIBES[t].plays, TRIBES[t].hard] = PLAY[t];
 
 // cost, hp, atk, def, mv, range, skills
@@ -111,6 +130,15 @@ export const UNITS = {
 /** second bodies of the shapeshifters; health is shared, so both forms of a pair have the same */
 export const TWIN = {}; for (const t of ['warrior', 'archer', 'rider', 'defender', 'swordsman', 'catapult', 'knight', 'giant']) { UNITS['b' + t] = { ...UNITS[t], tech: 'none' }; TWIN[t] = 'b' + t; TWIN['b' + t] = t; }
 UNITS.giant2 = { ...UNITS.giant };      // the second master of the Nine Seals school
+/** the hunters' beasts: a cub (k...) grows into its adult (g...); the sun eater is born grown, and there is only one */
+export const KINDS = ['crag', 'whale', 'cat', 'forge', 'grove'], GROW = {}, LEGEND = 'eclipse', GROW_TURNS = 3, ROCK_TURNS = 2, BURN = 4;
+{ const cub = (n, d) => U(n, 3, 10, 1.5, 1.5, 1, 1, ['dash', 'nocap'], 'none', d), C = { crag: ['ลูกภูผา', 'ก้อนหินมีขา โตแล้วแบกภูเขาทั้งลูก'], whale: ['ลูกเมฆา', 'วาฬน้อยลอยบนปุยเมฆ'], cat: ['ลูกเงา', 'เสือดำตัวจิ๋ว หายตัวเก่ง'], forge: ['ลูกเตาไฟ', 'กิ้งก่าน้อย หลังอุ่นเหมือนเตา'], grove: ['ลูกพฤกษา', 'กวางน้อย เขาเพิ่งผลิใบ'] }; for (const k of KINDS) { UNITS['k' + k] = cub(...C[k]); GROW['k' + k] = 'g' + k; } }
+Object.assign(UNITS, {
+  gcrag: U('ภูผา', 6, 20, 2.5, 3, 1, 1, ['dash', 'nocap'], 'none', 'ภูเขาที่ลุกขึ้นยืน อึดที่สุดในฝูง'), gwhale: U('เมฆา', 6, 15, 2.5, 1.5, 2, 1, ['dash', 'fly', 'nocap'], 'none', 'ครึ่งวาฬครึ่งมังกร ลอยข้ามป่าเขา'),
+  gcat: U('เงา', 6, 13, 3, 1, 2, 1, ['dash', 'nocap'], 'none', 'เสือดำหน้ากากกระดูก เร็วและคม'), gforge: U('เตาไฟ', 6, 18, 3, 2, 1, 1, ['dash', 'nocap'], 'none', 'ภูเขาไฟเดินได้ ในท้องเป็นเตาหลอม'),
+  ggrove: U('พฤกษา', 6, 15, 2, 2.5, 2, 1, ['dash', 'nocap'], 'none', 'ราชากวางขาว เขาเป็นต้นเมเปิล'), eclipse: U('ผู้กลืนตะวัน', 12, 35, 4, 3, 2, 1, ['super', 'nocap'], 'none', 'อสูรตำนาน ดวงอาทิตย์ที่มันขโมยมายังไหม้อยู่ในซี่โครง'),
+});
+export const isBeast = t => !!UNITS[t] && (t === LEGEND || KINDS.includes(t.slice(1)) && 'kg'.includes(t[0]));
 /** one active skill per beast body; it takes the place of an attack and then rests for three turns */
 export const POWERS = {
   bwarrior: { name: 'กระโจน', desc: 'เดินได้อีกครั้งในตานี้', free: true }, barcher: { name: 'ปีกเยียวยา', desc: 'ตัวเองและเพื่อนรอบตัว +4 เลือด หายพิษ' },
@@ -118,12 +146,16 @@ export const POWERS = {
   bswordsman: { name: 'ม้วนมรณะ', desc: 'ศัตรูที่อ่อนสุดข้างตัวเจ็บ 6 และขยับไม่ได้' }, bcatapult: { name: 'ม่านพิษ', desc: 'ศัตรูทุกตัวในระยะ 2 ช่องเจ็บ 1 และโดนพิษ' },
   bknight: { name: 'คำรามสยบ', desc: 'ศัตรูรอบตัวขยับไม่ได้ในตาถัดไป ป้องกันเหลือครึ่ง' }, bgiant: { name: 'คลื่นนาคา', desc: 'ศัตรูทุกตัวในระยะ 2 ช่องเจ็บ 4' },
   yarcher: { name: 'วางยันต์', desc: 'วางกับดักข้างตัว ศัตรูเดินผ่านเจ็บ 4', cool: 2 },
-  ygiant: { name: 'ห้วงทอชะตา', desc: 'ดึงศัตรู 1 ตัวไปดวลในอีกมิติ เวลาหยุด ตีฟรี 2 ครั้ง', duel: true, cool: 6 }, ygiant2: { name: 'ลานร้อยระฆัง', desc: 'กางอนาเขตกว้าง 2 ช่อง ศัตรูข้างในเจ็บทุกตา', zone: 2, cool: 6 },
+  pgcrag: { name: 'พลิกแผ่นดิน', desc: 'หินพุ่งเป็นแถว 3 ช่อง เจ็บ 5 กระเด็นออกข้าง', pick: 'แตะศัตรูในแนวที่หินจะพุ่งไป' }, pgwhale: { name: 'กลืนแล้วคาย', desc: 'กลืนศัตรูแล้วคายใส่อีกตัว เจ็บ 5 กับ 4', pick: 'แตะศัตรูที่จะกลืน' },
+  pgcat: { name: 'สามเงา', desc: 'แยก 3 ร่าง ตีโดนตัวปลอมเสียแรงฟรี', free: true }, pgforge: { name: 'ลมหายใจภูเขาไฟ', desc: 'พ่นไฟทะลุแถว 3 ช่อง เจ็บ 5 ทิ้งลาวา 2 ตา', pick: 'แตะศัตรูในแนวที่จะพ่นไฟ' },
+  pggrove: { name: 'ป่าตื่น', desc: 'รากรัดศัตรูในระยะ 2 ช่อง เพื่อนฟื้นเลือด 4' }, peclipse: { name: 'กลืนแผ่นดิน', desc: 'กัดพื้นหายไป 9 ช่องพร้อมศัตรูบนนั้น 2 ตา', pick: 'แตะศัตรูที่เป็นกลางของรอยกัด', cool: 6 },
+  pgiant: { name: 'หัตถ์ราตรี', desc: 'คว้าศัตรู 2 ตัวมาตบใส่กัน เจ็บตัวละ 6', pick: 'แตะศัตรูตัวแรกที่จะคว้า' }, pcatapult: { name: 'เพลงปลุกอสูร', desc: 'อสูรที่ยืนติดกันเดินและตีได้อีกรอบ', cool: 2 },
+  ygiant: { name: 'ห้วงทอชะตา', desc: 'ดึงศัตรู 1 ตัวไปดวลในอีกมิติ เวลาหยุด ตีฟรี 2 ครั้ง', duel: true, pick: 'แตะศัตรูที่จะดึงไปดวล 1 ต่อ 1', cool: 6 }, ygiant2: { name: 'ลานร้อยระฆัง', desc: 'กางอนาเขตกว้าง 2 ช่อง ศัตรูข้างในเจ็บทุกตา', zone: 2, cool: 6 },
 };
 /** which active skill this body has, if any */
-export const powerId = (type, tribe) => (tribe === 'yantra' ? (POWERS['y' + type] ? 'y' + type : null) : tribe === 'jamlaeng' && POWERS[type] ? type : null);
+export const powerId = (type, tribe) => (tribe === 'phran' ? (POWERS['p' + type] ? 'p' + type : null) : tribe === 'yantra' ? (POWERS['y' + type] ? 'y' + type : null) : tribe === 'jamlaeng' && POWERS[type] ? type : null);
 export const ZONE_TURNS = 2, SEAL_DMG = 4, PULL = 3, DUEL = 1;      // DUEL scales the Weaver's blows in her own world
-export const isGiant = t => t === 'giant' || t === 'bgiant' || t === 'giant2';
+export const isGiant = t => t === 'giant' || t === 'bgiant' || t === 'giant2' || t === LEGEND;
 /** the krasue and the two halves she comes apart into */
 export const SPLIT = 'catapult';
 const SPECIAL = {
@@ -169,6 +201,13 @@ const SPECIAL = {
     knight: { name: 'ขุนสิงห์ผนึก', desc: 'สิงห์กระดาษเกราะทองเหลือง ฆ่าแล้วตีต่อได้ไม่จำกัด' },
     giant: { name: 'นางพญาทอชะตา', hp: 35, atk: 3.5, def: 3, mv: 1, range: 2, skills: new Set(['super']), desc: 'ด้ายคมไกล 2 ช่อง ดึงศัตรูไปดวล 1 ต่อ 1 ในอีกมิติได้' },
     giant2: { name: 'คุณชายระฆังจันทร์', hp: 40, atk: 4, def: 3.5, mv: 1, range: 1, skills: new Set(['super']), desc: 'ยกสองนิ้วแล้วระฆังทั้งฟ้าก็ลั่น กางอนาเขตโจมตีทั้งพื้นที่ได้' },
+  },
+  phran: {
+    warrior: { name: 'พรานบ่วง', desc: 'จับอสูรป่าที่เลือดเหลือครึ่งเดียวมาเป็นพวกได้' }, archer: { name: 'พรานธนูเขี้ยว', desc: 'ลูกธนูหัวเขี้ยว ยิงไกล 2 ช่อง' },
+    rider: { name: 'ผู้ขี่หมาป่า', desc: 'หมาป่าเทาวิ่งไว ตีแล้วเดินหนีได้' }, defender: { name: 'โล่กระดองอสูร', desc: 'แบกกระดองอสูรทั้งใบ เลือดและป้องกันสูง' },
+    swordsman: { name: 'พรานดาบเขา', desc: 'ดาบใหญ่ตัดจากเขาอสูร แกร่งทั้งรุกและรับ' }, catapult: { name: 'พรานขลุ่ย', cost: 6, atk: 1.5, def: 1, mv: 1, range: 2, skills: new Set(['dash', 'fortify']), desc: 'เป่าขลุ่ยปลุกอสูรข้างๆ ให้เดินและตีได้อีกรอบ' },
+    knight: { name: 'ขุนเขี้ยวดาบ', desc: 'ขี่เสือเขี้ยวดาบเกราะกระดูก ฆ่าแล้วตีต่อได้ไม่จำกัด' },
+    giant: { name: 'รัตติ จ้าวอสูร', hp: 36, atk: 4, def: 3.5, mv: 1, range: 2, skills: new Set(['super']), desc: 'ทายาทผู้กลืนตะวัน กรงเล็บอสูรคู่ลอยตามตัว' },
   },
   kacha: { rider: { name: 'ควาญช้าง' }, knight: { name: 'ขุนช้างศึก' }, giant: { name: 'ยักษ์ทวารบาล' } },
   hemman: { rider: { name: 'ผู้ขี่หมีขาว' }, knight: { name: 'ขุนหมีน้ำแข็ง' }, giant: { name: 'อสูรน้ำแข็ง' } },

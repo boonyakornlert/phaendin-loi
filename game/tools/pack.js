@@ -5,7 +5,7 @@ const srgb = c => Math.round(255 * Math.min(1, c <= .0031308 ? c * 12.92 : 1.055
 const pos = [], col = [], idx = [], head = {};
 let tris = 0;
 
-for (const file of ['kacha', 'hemman', 'saharin', 'hedprai', 'takhon', 'phidip', 'rachan', 'jamlaeng', 'yantra', 'env']) {
+for (const file of ['kacha', 'hemman', 'saharin', 'hedprai', 'takhon', 'phidip', 'rachan', 'jamlaeng', 'yantra', 'phran', 'env']) {
   const b = fs.readFileSync(new URL((file === 'env' ? '' : 'tribe_') + file + '.glb', dir)), jl = b.readUInt32LE(12);
   const j = JSON.parse(b.toString('utf8', 20, 20 + jl)), bin = b.subarray(20 + jl + 8);
   const read = i => {
@@ -17,7 +17,7 @@ for (const file of ['kacha', 'hemman', 'saharin', 'hedprai', 'takhon', 'phidip',
   };
   const pack = head[file] = {};
   for (const root of j.nodes.filter(n => n.children)) {
-    pack[root.name] = root.children.map(ci => {
+    pack[root.name] = root.children.filter(ci => j.nodes[ci].mesh !== undefined).map(ci => {
       const node = j.nodes[ci], p = j.meshes[node.mesh].primitives[0], P = read(p.attributes.POSITION).r, C = read(p.attributes.COLOR_0), I = read(p.indices).r;
       const seen = new Map(), v0 = pos.length / 3, i0 = idx.length;
       for (const i of I) {

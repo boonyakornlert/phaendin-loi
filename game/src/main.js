@@ -1,6 +1,6 @@
 import './style.css';
-import { TRIBES, TRIBE_IDS, SHIPS, TECHS, REWARDS, DIFF, MAP_SIZE, ACTIONS, unitDef, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, TWIN, POWERS, powerId, rewardsFor } from './rules.js';
-import { newGame, apply, at, unitAt, cityAt, cityOf, moves, targets, preview, tileActions, trainables, unitActions, powerOn, hauntTargets, techCost, techOpen, has, def, income, score, explored, tileOwner, cityIncome, capacity, supported, graveAt, fireAt, healing, otherHalf, boatOf, base, shipOptions, isWater, citiesOf, unitsOf } from './engine.js';
+import { TRIBES, TRIBE_IDS, SHIPS, TECHS, REWARDS, DIFF, MAP_SIZE, ACTIONS, unitDef, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, TWIN, POWERS, powerId, rewardsFor, isBeast, GROW, GROW_TURNS, LEGEND } from './rules.js';
+import { newGame, apply, at, unitAt, cityAt, cityOf, moves, targets, preview, tileActions, trainables, unitActions, powerOn, hauntTargets, techCost, techOpen, has, def, income, score, explored, tileOwner, cityIncome, capacity, supported, graveAt, fireAt, healing, otherHalf, boatOf, base, shipOptions, isWater, citiesOf, unitsOf, wildAt, wildOf, rockAt, holeAt, catchable, pack, packMax } from './engine.js';
 import { aiStep } from './ai.js';
 import { tourStep, keyOf, goalsOf } from './tour.js';
 import { navyStep, navyKeys, navyGoals, atSea } from './navy.js';
@@ -16,6 +16,7 @@ const $ = s => document.querySelector(s), SAVE = 'driftland-save-1';
 const svg = n => `<i class="g g-${n}"></i>`;
 const view = new View($('#c'), $('#labels'));
 let S = null, me = 0, sel = null, busy = false, aim = null, hist = [], run = 0, pace = null, net = null, room = null;      // net: the friends' game being played, room: the open room
+const who = id => S.units.find(q => q.id === id) || wildOf(S, id), clan = p => (p < 0 ? 'phran' : S.players[p].tribe);
 const P = () => S.players[me], myTurn = () => S && !S.over && S.cur === me && !busy;
 
 // ------------------------------------------------------------ game loop
@@ -45,9 +46,9 @@ async function follow() {
   while (!S.over && S.cur !== me) {
     if (who !== S.cur) { who = S.cur; ctx = {}; $('#who').innerHTML = `<img src="${icon('head', S.players[who].tribe)}">${nameOf(who)}กำลังเดิน`; $('#who').classList.add('on'); paint(); await sleep((S.units.some(u => u.p === who && explored(S, me, u.x, u.y)) ? 200 : 60) / view.speed); }
     const cur = S.cur; let next; if (net) { const m = await net.next(); if (my !== run || !m) return; S.rng = m.r; next = m.a; if (m.h !== undefined) check = m.h; } else next = aiStep(S, ctx); if (pace) view.speed = pace(next); ev = apply(S, next); if (S.cur !== cur) ctx = {}; if (check !== undefined) { if (check !== print(S)) { console.warn('out of step'); if (net.resync) return net.resync(); } check = undefined; }
-    const shown = ev.some(e => ['move', 'attack', 'capture', 'die', 'haunt', 'shift', 'power', 'guard', 'ready', 'spawn', 'level', 'build', 'hurt', 'heal', 'soul', 'out', 'turn', 'text', 'grave', 'crush', 'sick', 'rot', 'split', 'join', 'fire', 'ship'].includes(e.e));
+    const shown = ev.some(e => ['move', 'attack', 'capture', 'die', 'haunt', 'shift', 'power', 'guard', 'ready', 'spawn', 'level', 'build', 'hurt', 'heal', 'soul', 'out', 'turn', 'text', 'grave', 'crush', 'sick', 'rot', 'split', 'join', 'fire', 'ship', 'catch', 'grow', 'wild', 'veil', 'spew', 'clap', 'bite', 'spit'].includes(e.e));
     if (shown) await view.play(ev); if (my !== run) return;
-    if (ev.some(e => e.e === 'move' && e.path.some(([x, y]) => explored(S, me, x, y)) || ['attack', 'capture', 'spawn', 'haunt', 'power'].includes(e.e) && watched(e))) { await sleep(90 / view.speed); if (my !== run) return; }
+    if (ev.some(e => e.e === 'move' && e.path.some(([x, y]) => explored(S, me, x, y)) || ['attack', 'capture', 'spawn', 'haunt', 'power', 'catch'].includes(e.e) && watched(e))) { await sleep(90 / view.speed); if (my !== run) return; }
     for (const e of ev) if (e.e === 'out') { toast(e.p === me ? 'อาณาจักรของคุณล่มสลายแล้ว ดูเพื่อนเล่นต่อได้' : `${nameOf(e.p)}ล่มสลายแล้ว`); if (e.p === me) { view.viewer = -1; view.sync(); sfx('lose'); } }
   }
   $('#who').classList.remove('on'); busy = false; if (S.over) return gameOver();
@@ -64,7 +65,7 @@ const load = () => { try { const d = JSON.parse(localStorage.getItem(SAVE)); ret
 // ------------------------------------------------------------ selection
 view.ontap = t => {
   unlock(); if (!t || !S || $('.sheet.on')) return; if (!myTurn()) return;
-  const u = unitAt(S, t.x, t.y), cur = sel?.u && S.units.find(q => q.id === sel.u), seen = explored(S, me, t.x, t.y);
+  const u = unitAt(S, t.x, t.y) || explored(S, me, t.x, t.y) && wildAt(S, t.x, t.y), cur = sel?.u && S.units.find(q => q.id === sel.u), seen = explored(S, me, t.x, t.y);
   if (aim && cur) { const e = u && (aim === 'duel' ? powerOn(S, cur) : hauntTargets(S, cur)).includes(u) ? u : null, k = aim === 'duel' ? 'power' : 'haunt'; aim = null; if (e) return act({ k, u: cur.id, d: e.id }); return paint(); }
   if (cur && cur.p === me) {
     if (u && u.p !== me && targets(S, cur).includes(u)) return act({ k: 'attack', u: cur.id, d: u.id });
@@ -76,17 +77,17 @@ view.ontap = t => {
   else { sfx('tap'); sel = same && !sel.u && !u ? null : { x: t.x, y: t.y }; }
   paint();
 };
-const PROMPT = { capture: 'ยึดเมือง', ruin: 'สำรวจ', promote: 'เลื่อนขั้น', split: 'ถอดหัว', join: 'ต่อหัว', shift: 'แปลงร่าง' };
+const PROMPT = { capture: 'ยึดเมือง', ruin: 'สำรวจ', catch: 'จับอสูร', promote: 'เลื่อนขั้น', split: 'ถอดหัว', join: 'ต่อหัว', shift: 'แปลงร่าง' };
 function paintPrompts() {
   const l = []; if (myTurn() && !aim) for (const u of unitsOf(S, me)) { const a = unitActions(S, u).find(k => PROMPT[k] && (sel?.u === u.id || !['split', 'join', 'shift'].includes(k))); if (!a) continue; const c = cityAt(S, u.x, u.y);
-    l.push({ u: u.id, act: a, label: a === 'capture' && !c ? 'ตั้งเมือง' : PROMPT[a], html: a === 'capture' ? `<img src="${icon('one', P().tribe, c ? 'castle' : 'a')}" alt="">` : a === 'split' || a === 'join' || a === 'shift' ? `<img src="${icon('unit', P().tribe, a === 'shift' ? TWIN[u.type] : a === 'split' ? 'head' : 'catapult')}" alt="">` : svg(a === 'ruin' ? 'book' : 'star') }); }
+    l.push({ u: u.id, act: a, label: a === 'capture' && !c ? 'ตั้งเมือง' : PROMPT[a], html: a === 'catch' ? `<img src="${icon('unit', 'phran', catchable(S, u).sort((x, y) => base(S, y).cost - base(S, x).cost)[0].type)}" alt="">` : a === 'capture' ? `<img src="${icon('one', P().tribe, c ? 'castle' : 'a')}" alt="">` : a === 'split' || a === 'join' || a === 'shift' ? `<img src="${icon('unit', P().tribe, a === 'shift' ? TWIN[u.type] : a === 'split' ? 'head' : 'catapult')}" alt="">` : svg(a === 'ruin' ? 'book' : 'star') }); }
   view.prompts(l);
 }
 view.onprompt = q => { unlock(); if (!myTurn() || $('.sheet.on')) return; const u = S.units.find(z => z.id === q.u); if (!u) return; sfx('tap'); sel = { x: u.x, y: u.y, u: u.id }; act({ k: q.act, u: u.id }); };
 function paintMarks() {
   view.selId = sel?.u && !busy ? sel.u : 0;
   if (!sel || !S || busy) return view.mark();
-  const u = sel.u && S.units.find(q => q.id === sel.u), o = { sel };
+  const u = sel.u && who(sel.u), o = { sel };
   if (u && u.p === me) {
     if (aim) o.tiles = (aim === 'duel' ? powerOn(S, u) : hauntTargets(S, u)).map(e => ({ x: e.x, y: e.y }));
     else {
@@ -117,15 +118,16 @@ function paint() {
 
 function panel() {
   const el = $('#panel'); if (!sel || busy) { el.classList.remove('on'); return; }
-  const u = sel.u && S.units.find(q => q.id === sel.u), t = at(S, sel.x, sel.y), c = cityAt(S, sel.x, sel.y); let head = '', acts = '', note = '';
+  const u = sel.u && who(sel.u), t = at(S, sel.x, sel.y), c = cityAt(S, sel.x, sel.y); let head = '', acts = '', note = '';
   if (sel.fog) { head = `<h3>ดินแดนใต้เมฆ</h3><p>ส่งทหารเข้าไปใกล้เพื่อเปิดหมอก</p>`; }
   else if (u) {
-    const d = def(S, u), tr = S.players[u.p].tribe, mine = u.p === me, bt = boatOf(S, u);
+    const d = def(S, u), tr = clan(u.p), mine = u.p === me, bt = boatOf(S, u);
     head = `<img class="big" src="${bt ? icon('ship', tr, bt + '@' + u.type) : icon('unit', tr, u.type)}"><div><h3>${d.name}${bt ? ` <em>${base(S, u).name}</em>` : ''}${u.vet ? ' <em>ทหารผ่านศึก</em>' : ''}</h3><p>${d.desc}</p><ul class="st"><li title="เลือด">${svg('heart')}${Math.ceil(u.hp)}/${u.max}</li><li title="โจมตี">${svg('sword')}${d.atk}</li><li title="ป้องกัน">${svg('shield')}${d.def}</li><li title="เดิน">${svg('boot')}${d.mv}</li><li title="ระยะ">${svg('bow')}${d.range}</li></ul></div>`;
     if (mine) {
       for (const q of shipOptions(S, u)) acts += btn('b:' + q.id, icon('ship', tr, q.id + '@' + u.type), 'ต่อ' + q.name, price(q.cost, q.ok), 'hot', q.ok ? '' : 'disabled');
       for (const a of unitActions(S, u)) {
         if (a === 'capture') acts += btn('u:capture', c ? icon('city', S.players[c.p].tribe, 1) : icon('env', 'village'), c ? 'ยึดเมือง' : 'ตั้งเมือง', 'ยึดเป็นของเรา', 'hot');
+        if (a === 'catch') for (const w of catchable(S, u)) acts += btn('c:' + w.id, icon('unit', 'phran', w.type), 'จับ' + unitDef(w.type, 'phran').name, `เลี้ยงอยู่ ${pack(S, me)}/${packMax(S, me)}`, 'hot');
         if (a === 'ruin') acts += btn('u:ruin', icon('env', 'ruin'), 'สำรวจซาก', 'ลุ้นรางวัล', 'hot');
         if (a === 'heal') acts += btn('u:heal', icon('env', 'temple'), 'พักฟื้น', '+' + healing(S, u) + ' เลือด' + (u.sick ? ' หายเชื้อ' : ''));
         if (a === 'promote') acts += btn('u:promote', icon('head', tr), 'เลื่อนขั้น', '+5 เลือด เติมเต็ม', 'hot');
@@ -137,13 +139,16 @@ function panel() {
         if (a === 'shift') acts += btn('u:shift', icon('unit', tr, TWIN[u.type]), 'แปลงร่าง', 'เป็น' + unitDef(TWIN[u.type], tr).name, 'hot');
         if (a === 'disband') acts += btn('u:disband', icon('unit', tr, u.type), 'ปลดประจำการ', `คืน ${svg('star')}${Math.floor(d.cost / 2)}`);
       }
-      if (aim) note = aim === 'duel' ? 'แตะศัตรูที่จะดึงไปดวล 1 ต่อ 1' : 'เลือกศัตรูที่จะหลอกหลอน'; else if (u.haunt) note = 'ถูกหลอกหลอน ขยับไม่ได้ในตานี้'; else if (!u.mv && !u.at) note = 'เดินแล้วในตานี้'; else if ((t.village || c && c.p !== me) && !u.fresh) note = 'อยู่ตรงนี้จนถึงตาหน้าเพื่อยึด';
+      if (aim) note = aim === 'duel' ? POWERS[powerId(u.type, tr)].pick : 'เลือกศัตรูที่จะหลอกหลอน'; else if (u.haunt) note = 'ถูกหลอกหลอน ขยับไม่ได้ในตานี้'; else if (!u.mv && !u.at) note = 'เดินแล้วในตานี้'; else if ((t.village || c && c.p !== me) && !u.fresh) note = 'อยู่ตรงนี้จนถึงตาหน้าเพื่อยึด';
       const W = POWERS[powerId(u.type, tr)], Z = (S.zones || []).find(z => z.u === u.id); if (aim) ; else if (Z) note = `อนาเขตเปิดอยู่อีก ${Z.t} ตา อย่าเดิน ไม่งั้นอนาเขตแตก`; else if (W && !unitActions(S, u).includes('power')) note = `สกิล “${W.name}”: ${W.desc}${u.cool ? ` (พักอีก ${u.cool - 1 || 1} ตา)` : !u.at ? ' (ใช้ได้ก่อนตี)' : ' (ยังไม่มีเป้าหมายในระยะ)'}`; else if (u.shift && !note) note = 'แปลงร่างแล้วในตานี้'; if (u.guard) note = 'กระดองคุ้มภัย ป้องกัน +50% ถึงตาหน้า'; if (tr === 'rachan' && u.hp <= u.max / 2 && !note) note = 'กำลังฮึดสู้ ตีแรงขึ้น 50%'; if (u.sick) note = (S.players[u.sick - 1]?.tribe === 'phidip' ? 'ติดเชื้อ' : 'โดนพิษงู') + ' เสียเลือด 1 ทุกตา กดพักฟื้นเพื่อรักษา'; else if (graveAt(S, u.x, u.y) && graveAt(S, u.x, u.y).p !== me) note = 'ยืนทับหลุมศพไว้จนถึงตาของเผ่าผีดิบ ผีตัวนี้จะลุกไม่ได้'; else if (u.type === 'head' && !otherHalf(S, u)) note = 'ร่างถูกทำลายแล้ว หัวจะเสียเลือด 2 ทุกตา'; else if (u.type === 'head') note = 'พาหัวกลับไปชิดร่างแล้วกดต่อหัวได้'; else if (u.risen) note = 'ลุกจากหลุมมาแล้ว ตายอีกครั้งจะไม่กลับมา';
+      if (GROW[u.type] && !aim) note = `อีก ${Math.max(1, GROW_TURNS - (u.age || 0))} ตาจะโตเป็น${unitDef(GROW[u.type], tr).name} หรือให้ชนะศัตรู 1 ครั้งก็โตทันที`; else if (u.fake) note = 'นี่คือตัวปลอม ศัตรูแยกไม่ออก ใครมาตีก็เสียแรงฟรี'; else if (tr === 'phran' && u.type === 'warrior' && !aim && !note) note = pack(S, me) >= packMax(S, me) ? `เลี้ยงอสูรเต็มแล้ว ${packMax(S, me)} ตัว ยึดเมืองเพิ่มเพื่อเลี้ยงได้อีก` : 'ตีอสูรป่าให้เลือดเหลือครึ่งเดียว แล้วกดจับได้เลย';
+      { const b = (S.belly || []).find(q => q.u === u.id); if (b) note = `กลืนศัตรูไว้ในท้อง ${b.units.length} ตัว อีก ${b.t} ตาจะคายออกมา ถ้ามันล้มก่อน ทุกตัวจะหลุดออกมาทันที`; }
       if (bt === 'raft') note = shipOptions(S, u).length ? 'อยู่ในน่านน้ำของเรา ต่อเป็นเรือรบได้ (ใช้ 1 ตา)' : tileOwner(S, t) === me ? 'วิจัย “ใบเรือ” หรือ “เรือเกราะ” เพื่อต่อเป็นเรือรบ' : 'แพสู้ไม่ได้ ถ้าจะต่อเรือรบให้กลับเข้าเขตของเรา';
       else if (bt === 'bomber' && u.at && u.mv) note = 'ยิงได้ตอนนี้ แต่ถ้าแล่นก่อนจะยิงไม่ได้ในตานี้';
-      { const f = fireAt(S, u.x, u.y); if (f && f.p !== me) note = 'ยืนอยู่บนไฟวิญญาณ จะเสียเลือด 2 ตอนเริ่มตาหน้า รีบเดินออก'; }
-      if (u.life !== undefined) note = `จะสลายไปในอีก ${u.life} ตา`;
-    } else note = TRIBES[tr].title + (u.haunt ? ' ถูกหลอกหลอนอยู่' : u.sick ? ' ติดเชื้ออยู่ ถ้าเราฆ่าได้จะลุกมาเป็นผีคลานของเรา'.replace(/ถ้า.*/, S.players[me].tribe === 'phidip' ? '$&' : '') : '');
+      { const f = fireAt(S, u.x, u.y); if (f && f.p !== me) note = (f.lava ? 'ยืนอยู่บนลาวา' : 'ยืนอยู่บนไฟวิญญาณ') + ' จะเสียเลือด 2 ตอนเริ่มตาหน้า รีบเดินออก'; }
+      if (u.life !== undefined && !u.fake) note = `จะสลายไปในอีก ${u.life} ตา`;
+    } else if (u.p < 0) note = P().tribe !== 'phran' ? `อสูรป่า ไม่เป็นของใคร ล้มได้รับ ${u.type === LEGEND ? 10 : 3} ดาว` : pack(S, me) >= packMax(S, me) ? 'เลี้ยงอสูรเต็มแล้ว ยึดเมืองเพิ่มเพื่อเลี้ยงได้อีก' : u.hp * 2 <= u.max ? 'อ่อนแรงแล้ว ให้พรานบ่วงเดินไปยืนติดกันแล้วกดจับ!' : `ตีให้เลือดเหลือ ${Math.floor(u.max / 2)} หรือน้อยกว่า แล้วให้พรานบ่วงจับ`;
+    else note = TRIBES[tr].title + (u.haunt ? ' ถูกหลอกหลอนอยู่' : u.sick ? ' ติดเชื้ออยู่ ถ้าเราฆ่าได้จะลุกมาเป็นผีคลานของเรา'.replace(/ถ้า.*/, S.players[me].tribe === 'phidip' ? '$&' : '') : '');
   } else if (c) {
     const tr = S.players[c.p].tribe, mine = c.p === me;
     head = `<img class="big" src="${icon('city', tr, Math.min(5, c.level))}"><div><h3>${c.name} <em>เลเวล ${c.level}</em></h3><p>${mine ? `อีก ${c.level + 1 - c.pop} ประชากรจะขึ้นเลเวล` : TRIBES[tr].title}</p><ul class="st"><li><small>ดาวต่อตา</small>${cityIncome(S, c)}</li><li><small>ทหาร</small>${supported(S, c)}/${capacity(c)}</li><li><small>ประชากร</small>${c.pop}/${c.level + 1}</li></ul></div>`;
@@ -151,7 +156,7 @@ function panel() {
   } else {
     const o = tileOwner(S, t), gr = graveAt(S, t.x, t.y), nm = gr ? 'หลุมศพของ' + unitDef(gr.type, S.players[gr.p].tribe).name : t.village ? 'หมู่บ้านไร้เจ้าของ' : t.ruin ? 'ซากโบราณ' : t.b ? BUILD[t.b] : t.res && (t.res !== 'crop' || has(S, me, 'organization') || has(S, me, 'farming')) && (t.res !== 'metal' || has(S, me, 'climbing')) ? RES[t.res] : TILE[t.t];
     const sub = gr ? (gr.p === me ? 'จะลุกขึ้นมาตอนเริ่มตาหน้าของเรา อย่าให้ศัตรูมายืนทับ' : 'ส่งทหารไปยืนทับไว้ มันจะลุกขึ้นมาไม่ได้') : t.village ? 'ให้ทหารยืนอยู่จนถึงตาหน้า แล้วกดตั้งเมือง' : t.ruin ? 'ให้ทหารยืนอยู่จนถึงตาหน้า แล้วสำรวจ' : o === me ? 'อยู่ในเขตเมือง' + cityOf(S, t.owner).name : o >= 0 ? 'เขตของ' + TRIBES[S.players[o].tribe].title : 'ดินแดนที่ยังไม่มีเจ้าของ';
-    head = `<div><h3>${nm}</h3><p>${sub}</p></div>`;
+    const rk = rockAt(S, t.x, t.y), ho = holeAt(S, t.x, t.y); head = ho ? `<div><h3>แผ่นดินที่ถูกกลืน</h3><p>อีก ${ho.t} ตาจะกลับมาที่เดิม</p></div>` : rk ? `<div><h3>กำแพงหินของภูผา</h3><p>ขวางทางทุกฝ่าย อีก ${rk.t} ตาจะพังลง</p></div>` : `<div><h3>${nm}</h3><p>${sub}</p></div>`;
     for (const q of tileActions(S, me, t.x, t.y)) acts += btn('g:' + q.id, q.id === 'burn' ? icon('burn', t.biome) : q.id === 'port' ? icon('port', P().tribe) : icon('env', PIC[q.id](t.biome)), q.name, price(q.cost, q.ok) + (q.pop ? ` +${q.pop} ปชก.` : q.stars ? ` +${q.stars}/ตา` : ''), '', q.ok ? '' : 'disabled');
     if (!acts && o === me) { const need = Object.values(ACTIONS).find(a => a.res && a.res === t.res && !has(S, me, a.tech)); if (need) note = `ต้องวิจัย “${TECHS[need.tech].name}” ก่อน`; else if (t.t === 'field' && !t.res && !t.b && has(S, me, 'farming')) note = 'ทำไร่ได้เฉพาะช่องที่มีพืชไร่'; }
     if (t.b === 'port') note = o === me ? (has(S, me, 'fishing') ? 'เดินทหารมาที่นี่เพื่อลงแพ แล้วต่อเป็นเรือรบได้' : 'ต้องวิจัย “ประมง” ก่อนจึงใช้ท่าเรือได้') : 'ใช้ได้เฉพาะเจ้าของ ยึดเมืองนี้แล้วท่าเรือจะเป็นของเรา';
@@ -163,7 +168,8 @@ function panel() {
 const p$ = c => P().stars >= c;
 $('#panel').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled || !myTurn()) return; const [k, v] = b.dataset.do.split(':'); unlock();
-  if (k === 'u') { if (v === 'haunt') { aim = aim ? null : 'haunt'; sfx('tap'); return paint(); } if (v === 'power') { const u = S.units.find(q => q.id === sel.u); if (POWERS[powerId(u.type, P().tribe)].duel) { aim = aim ? null : 'duel'; sfx('tap'); return paint(); } } return act({ k: v, u: sel.u }); }
+  if (k === 'c') return act({ k: 'catch', u: sel.u, d: +v });
+  if (k === 'u') { if (v === 'haunt') { aim = aim ? null : 'haunt'; sfx('tap'); return paint(); } if (v === 'power') { const u = S.units.find(q => q.id === sel.u); if (POWERS[powerId(u.type, P().tribe)].pick) { aim = aim ? null : 'duel'; sfx('tap'); return paint(); } } return act({ k: v, u: sel.u }); }
   if (k === 'b') return act({ k: 'ship', u: sel.u, id: v });
   if (k === 't') return act({ k: 'train', city: cityAt(S, sel.x, sel.y).id, type: v });
   if (k === 'g') return act({ k: 'tile', x: sel.x, y: sel.y, id: v });
@@ -219,20 +225,20 @@ const SIZE_NAMES = ['เล็ก', 'กลาง', 'ใหญ่', 'ใหญ�
 function title() {
   pace = null; view.speed = localStorage.getItem('dl-fast') === '1' ? 2.4 : 1; run++; busy = false; sel = null; $('#who').classList.remove('on'); $('#demo').classList.remove('on');
   S = null; document.body.className = 'home'; const L = load();
-  $('#home').innerHTML = `<h1><span data-t="แผ่นดิน">แผ่นดิน</span><span data-t="ลอย">ลอย</span></h1><p>ศึกเก้าเผ่าเหนือก้อนเมฆ</p><nav>${L ? `<button class="btn" data-h="load">เล่นต่อ <small>ตาที่ ${L.S.turn}</small></button>` : ''}<button class="btn ${L ? 'ghost' : ''}" data-h="new">เกมใหม่</button><button class="btn ghost" data-h="friends">เล่นกับเพื่อน</button><button class="btn ghost" data-h="watch">ดูตัวอย่างการเล่น</button><button class="btn ghost" data-h="help">วิธีเล่น</button></nav>`;
+  $('#home').innerHTML = `<h1><span data-t="แผ่นดิน">แผ่นดิน</span><span data-t="ลอย">ลอย</span></h1><p>ศึกสิบเผ่าเหนือก้อนเมฆ</p><nav>${L ? `<button class="btn" data-h="load">เล่นต่อ <small>ตาที่ ${L.S.turn}</small></button>` : ''}<button class="btn ${L ? 'ghost' : ''}" data-h="new">เกมใหม่</button><button class="btn ghost" data-h="friends">เล่นกับเพื่อน</button><button class="btn ghost" data-h="watch">ดูตัวอย่างการเล่น</button><button class="btn ghost" data-h="help">วิธีเล่น</button></nav>`;
 }
 $('#home').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; unlock(); sfx('tap'); if (b.dataset.h === 'load') { const d = load(); begin(d.S, d.me, d.hist); } if (b.dataset.h === 'new') setup(); if (b.dataset.h === 'friends') friends(); if (b.dataset.h === 'help') help(); if (b.dataset.h === 'watch') watch(); });
 const RES_PIC = { fruit: b => icon('env', 'fruit_' + b), animal: b => icon('env', 'animal_' + b), crop: () => icon('env', 'crop'), metal: () => icon('env', 'metal'), forest: b => icon('env', 'forest_' + b), mountain: b => icon('env', 'mountain_' + b) }, RES_NAME = { ...RES, crop: 'พืชไร่', metal: 'แร่', forest: 'ป่า', mountain: 'ภูเขา' };
 /** what a tribe starts with, read from the rules so it never goes out of date */
 function kit(id) {
   const t = TRIBES[id], u = t.start || t.unit || 'warrior', d = unitDef(u, id), more = Object.entries(t.rate).filter(([, v]) => v >= 1.15), less = Object.entries(t.rate).filter(([, v]) => v <= .85), chip = (img, a, b) => `<li><span>${img}</span><p><small>${a}</small><b>${b}</b></p></li>`;
-  return `<div class="kit"><h4>เริ่มต้นด้วย</h4><ul>${chip(svg('star'), 'ดาว', (t.stars ?? 5) + ' ดวง')}${chip(`<img src="${icon('unit', id, u)}" alt="">`, 'ทหารตัวแรก', d.name)}${t.tech ? chip(svg('tech'), 'วิชาที่รู้แล้ว', TECHS[t.tech].name) : id === 'takhon' ? chip(svg('soul'), 'วิญญาณ', '1 ดวง') : chip(svg('tech'), 'วิชาที่รู้แล้ว', 'ยังไม่มี')}${id === 'rachan' ? chip(`<img src="${icon('one', id, 'wall')}" alt="">`, 'เมืองหลวง', 'มีกำแพงค่าย') : ''}${chip(`<img src="${RES_PIC.fruit(id)}" alt="">`, 'รอบเมืองหลวง', 'ผลไม้ 3 สัตว์ 3 ขึ้นไป')}</ul>
+  return `<div class="kit"><h4>เริ่มต้นด้วย</h4><ul>${chip(svg('star'), 'ดาว', (t.stars ?? 5) + ' ดวง')}${chip(`<img src="${icon('unit', id, u)}" alt="">`, 'ทหารตัวแรก', d.name)}${t.tech ? chip(svg('tech'), 'วิชาที่รู้แล้ว', TECHS[t.tech].name) : id === 'takhon' ? chip(svg('soul'), 'วิญญาณ', '1 ดวง') : chip(svg('tech'), 'วิชาที่รู้แล้ว', 'ยังไม่มี')}${id === 'rachan' ? chip(`<img src="${icon('one', id, 'wall')}" alt="">`, 'เมืองหลวง', 'มีกำแพงค่าย') : ''}${id === 'phran' ? chip(`<img src="${icon('unit', id, 'kcat')}" alt="">`, 'อสูรป่าใกล้เมือง', '2 ตัว สุ่มชนิด') : ''}${chip(`<img src="${RES_PIC.fruit(id)}" alt="">`, 'รอบเมืองหลวง', 'ผลไม้ 3 สัตว์ 3 ขึ้นไป')}</ul>
   <p class="k">${t.tech ? `วิชา${TECHS[t.tech].name}: ${TECHS[t.tech].does}<br>` : ''}${more.length ? `ในแผ่นดินมี<b>${more.map(([k]) => RES_NAME[k]).join(' ')}</b>เยอะ` : 'ของในแผ่นดินเท่าๆ กัน'}${less.length ? ` แต่มี${less.map(([k]) => RES_NAME[k]).join(' ')}น้อย` : ''}</p><p class="k">แนวเล่น: <b>${t.plays}</b> · ความยาก <b class="lv">${'●'.repeat(t.hard)}<i>${'●'.repeat(3 - t.hard)}</i></b> ${['', 'เล่นง่าย', 'ปานกลาง', 'ต้องวางแผน'][t.hard]}</p></div>`;
 }
 function setup() {
   const t = TRIBES[cfg.tribe], seg = (k, o, no = () => false) => `<div class="seg">${o.map(([v, n]) => `<button data-c="${k}:${v}" class="${String(cfg[k]) === String(v) ? 'on' : ''}" ${no(v) ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
   sheet(`<h2>เลือกเผ่าของคุณ</h2><div class="pick">${TRIBE_IDS.map(id => `<button data-c="tribe:${id}" class="${id === cfg.tribe ? 'on' : ''} ${TRIBES[id].special ? 'sp' : ''}" style="--c:${TRIBES[id].color}"><span><img src="${icon('head', id)}" alt=""></span><b>${TRIBES[id].name}</b></button>`).join('')}</div>
-  <div class="about" style="--c:${t.color}"><div class="cast">${(cfg.tribe === 'jamlaeng' ? ['knight', 'bknight', 'bgiant'] : cfg.tribe === 'yantra' ? ['swordsman', 'giant2', 'giant'] : ['warrior', 'knight', 'giant']).map(u => `<img src="${icon('unit', cfg.tribe, u)}" alt="">`).join('')}</div><div><h3>${t.title}${t.special ? ' <em>เผ่าพิเศษ</em>' : ''}</h3><p>${t.desc}</p>${kit(cfg.tribe)}${t.skills ? '<h4>สกิลประจำเผ่า</h4>' : ''}${t.skills ? `<dl>${t.skills.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>` : ''}</div></div>
+  <div class="about" style="--c:${t.color}"><div class="cast">${(cfg.tribe === 'jamlaeng' ? ['knight', 'bknight', 'bgiant'] : cfg.tribe === 'yantra' ? ['swordsman', 'giant2', 'giant'] : cfg.tribe === 'phran' ? ['warrior', 'eclipse', 'giant'] : ['warrior', 'knight', 'giant']).map(u => `<img src="${icon('unit', cfg.tribe, u)}" alt="">`).join('')}</div><div><h3>${t.title}${t.special ? ' <em>เผ่าพิเศษ</em>' : ''}</h3><p>${t.desc}</p>${kit(cfg.tribe)}${t.skills ? '<h4>สกิลประจำเผ่า</h4>' : ''}${t.skills ? `<dl>${t.skills.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>` : ''}</div></div>
   <div class="opts"><label>คู่แข่ง</label>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4']])}<label>ขนาดแมพ</label>${seg('size', [['auto', 'พอดีคน'], ...SIZES.map((v, i) => [v, SIZE_NAMES[i]])], v => v !== 'auto' && v < roomy(cfg.n + 1))}<label>ความยาก</label>${seg('diff', Object.entries(DIFF).map(([k, v]) => [k, v.name]))}<label>โหมด</label>${seg('mode', [['conquest', 'ครองแผ่นดิน'], ['score', 'ทำแต้ม 30 ตา']])}</div><button class="btn wide" data-c="go:1">เริ่มเกม</button>`, 'setup');
 }
 $('#sheet').addEventListener('click', e => {
@@ -287,7 +293,7 @@ addEventListener('beforeunload', e => { if (net?.host && !S?.over && net.seats.s
 
 // ------------------------------------------------------------ demo: the bot plays your side through the real interface
 const SAY = {
-  move: u => (u.type === 'spirit' && P().tribe === 'takhon' ? 'ภูตรับใช้ลอยออกไป' : (boatOf(S, u) ? 'แล่น' : 'เดินทัพ: ') + def(S, u).name), attack: (u, a) => { const e = S.units.find(q => q.id === a.d), r = preview(S, u, e); return def(S, u).name + 'โจมตี' + def(S, e).name + (r.kill ? ' ล้มได้แน่!' : ' ทำดาเมจ ' + r.dmg); },
+  move: u => (u.type === 'spirit' && P().tribe === 'takhon' ? 'ภูตรับใช้ลอยออกไป' : (boatOf(S, u) ? 'แล่น' : 'เดินทัพ: ') + def(S, u).name), catch: () => 'เหวี่ยงบ่วงจับอสูรป่า!', attack: (u, a) => { const e = who(a.d), r = preview(S, u, e); return def(S, u).name + 'โจมตี' + def(S, e).name + (r.kill ? ' ล้มได้แน่!' : ' ทำดาเมจ ' + r.dmg); },
   capture: u => (cityAt(S, u.x, u.y) ? 'กดไอคอนยึดเมืองศัตรู!' : 'กดไอคอนตั้งเมืองใหม่'), ruin: () => 'สำรวจซากโบราณ ลุ้นรางวัล', heal: () => 'พักฟื้นเลือด', promote: () => 'เลื่อนขั้นเป็นทหารผ่านศึก', summon: () => 'ใช้ 3 วิญญาณ เรียกภูตรับใช้', haunt: () => 'หลอกหลอน! ศัตรูจะขยับไม่ได้ในตาถัดไป', disband: () => 'ปลดประจำการ', ship: (u, a) => 'ต่อ' + SHIPS[a.id].name + '!', split: () => 'กระสือถอดหัว แยกเป็น 2 ร่าง!', join: () => 'หัวกลับมาต่อกับร่าง', power: u => def(S, u).name + 'ใช้สกิล' + POWERS[powerId(u.type, P().tribe)].name + '!', shift: u => 'แปลงร่างเป็น' + unitDef(TWIN[u.type], P().tribe).name + '!',
 };
 // tour: a whole game that uses every command once; new ones at normal pace, repeats fast

@@ -14,6 +14,7 @@ const LOOK = {
   rachan: { g: ['#c3b25c', '#d3c36c', '#afa04c'], sand: '#d9c08a', tuft: '#8f9a3c', bloom: ['#f0e2a0', '#e0a030', '#c9d070'] },
   jamlaeng: { g: ['#86c69c', '#9bd6ad', '#72b38a'], sand: '#f0d9cc', tuft: '#3f9a78', bloom: ['#f58fb8', '#ffd2e2', '#ffe07a'] },
   yantra: { g: ['#a6c3b2', '#b9d2c3', '#90b0a0'], sand: '#d8d6c4', tuft: '#5f9a8c', bloom: ['#f7f1e1', '#7fe0d4', '#e8c468'] },
+  phran: { g: ['#8ba562', '#a0b674', '#748f4e'], sand: '#dcc28e', tuft: '#a8702e', bloom: ['#d8452f', '#f0903a', '#ffd873'] },
   saharin: { g: ['#ecca7c', '#f5da95', '#dfb665'], sand: '#f3dfa6', tuft: '#b9a04a', bloom: ['#e07a4a', '#c98f4e', '#fff0c0'] },
   hedprai: { g: ['#8aab44', '#a3bd55', '#72953a'], sand: '#dccb8c', tuft: '#628a2c', bloom: ['#e0492f', '#f0dcb0', '#e0492f'] },
   takhon: { g: ['#9d8fc6', '#b0a3d6', '#897bb5'], sand: '#cdbfd8', tuft: '#74649f', bloom: ['#e9d9ff', '#ffd978', '#c49af0'] },
@@ -106,7 +107,7 @@ export class Ground {
       });
     }
     // ---- rock faces where land drops into water
-    const rk = { hemman: ['#8fa3b8', '#6f8399'], saharin: ['#c98a52', '#a26a3c'], takhon: ['#77698f', '#5a4e74'], phidip: ['#666c6b', '#4b5153'], rachan: ['#9a6b45', '#74502f'], jamlaeng: ['#7f9a96', '#5f7a78'], yantra: ['#7e919c', '#5c6e7a'] };
+    const rk = { hemman: ['#8fa3b8', '#6f8399'], saharin: ['#c98a52', '#a26a3c'], takhon: ['#77698f', '#5a4e74'], phidip: ['#666c6b', '#4b5153'], rachan: ['#9a6b45', '#74502f'], jamlaeng: ['#7f9a96', '#5f7a78'], yantra: ['#7e919c', '#5c6e7a'], phran: ['#8c7468', '#66534d'] };
     const face = (a, b, t) => {
       const [c1, c2] = (rk[t.biome] || ['#8a6f5e', '#66524c']).map(C), lip = pal[t.biome].g[2].clone().multiplyScalar(.86), f = .9 + h2(a[0], a[2], 40) * .22, mid = v => [v[0] + (h2(v[0], v[2], 41) - .5) * .1, -.3 - h2(v[0], v[2], 42) * .1, v[2] + (h2(v[0], v[2], 43) - .5) * .1], lp = v => [v[0], v[1] - .09, v[2]], bt = v => [v[0], -.68, v[2]];
       const strip = (p, q, P, Q, c) => tris.push([...p.slice(0, 3), ...P.slice(0, 3), ...q.slice(0, 3), c], [...q.slice(0, 3), ...P.slice(0, 3), ...Q.slice(0, 3), c]);

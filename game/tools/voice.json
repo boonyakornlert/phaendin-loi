@@ -83,7 +83,16 @@
     "yantra-catapult": "A stylish young Thai woman musician, smooth confident playful voice, mid twenties",
     "yantra-knight": "A charismatic young Thai captain, strong commanding male voice, late twenties",
     "yantra-giant": "A powerful elegant young Thai sorceress, cold confident queenly female voice, mid twenties",
-    "yantra-giant2": "A charming handsome young Thai man, smooth low velvety male voice, calm teasing confidence, mid twenties"
+    "yantra-giant2": "A charming handsome young Thai man, smooth low velvety male voice, calm teasing confidence, mid twenties",
+    "phran-warrior": "A daring young Thai hunter, rough warm male voice, playful and brave, early twenties",
+    "phran-archer": "A sharp-eyed young Thai huntress, low confident quick voice, early twenties",
+    "phran-rider": "A wild energetic young Thai man, laughing fearless voice, late teens",
+    "phran-defender": "A huge gentle young Thai man, deep slow steady voice, mid twenties",
+    "phran-swordsman": "A fierce young Thai woman warrior, husky intense voice, mid twenties",
+    "phran-catapult": "A sweet mischievous young Thai woman, soft singing voice, early twenties",
+    "phran-knight": "A proud young Thai hunt captain, powerful ringing male voice, late twenties",
+    "phran-giant": "A charismatic handsome young Thai lord, very low smooth dangerous male voice, slow and confident, mid twenties",
+    "phran-eclipse": "A gigantic ancient beast god, extremely deep rumbling slow voice, calm and terrifying"
   },
   "lines": {
     "phidip/warrior": ["phidip-warrior", ["หิว หิวจังเลย", "สมอง อยู่ไหน", "เดินไม่ไหว แต่ก็จะเดิน", "ใครปลุกข้า", "ได้กลิ่นคนเป็น", "ขาหลุดอีกแล้ว", "แขนข้าหายไปไหน"]],
@@ -337,6 +346,29 @@
     "yantra/giant2!": ["yantra-giant2", ["กางอนาเขต ลานร้อยระฆัง", "เบาๆ ก็พอแล้ว", "หลับตา แล้วฟังให้ดี"]],
     "yantra/capture": ["yantra-knight", ["แขวนผนึกไว้ที่ประตูเมือง", "เมืองนี้ เป็นของสำนักแล้ว"]],
     "yantra/level": ["yantra-giant", ["สำนักเราแข็งแกร่งขึ้นแล้ว"]],
-    "yantra/win": ["yantra-giant2", ["ชนะแล้ว ยิ้มให้ข้าหน่อยสิ"]]
+    "yantra/win": ["yantra-giant2", ["ชนะแล้ว ยิ้มให้ข้าหน่อยสิ"]],
+    "phran/warrior": ["phran-warrior", ["บ่วงพร้อมแล้ว ไปล่ากัน", "ได้กลิ่นอสูรแถวนี้นะ", "ตัวนี้ ข้าจองแล้ว"]],
+    "phran/warrior!": ["phran-warrior", ["อย่าดิ้นสิ", "เข้าทางข้าเลย", "จับเป็น ไม่จับตาย"]],
+    "phran/catch": ["phran-warrior", ["จับได้แล้ว มาเป็นพวกกันนะ", "เด็กดี ไม่ต้องกลัว", "ได้ตัวแล้ว"]],
+    "phran/archer": ["phran-archer", ["ลมกำลังดีเลย", "ข้าเห็นมันก่อนเจ้าอีก", "ลูกธนูเขี้ยว ไม่เคยพลาด"]],
+    "phran/archer!": ["phran-archer", ["โดนเต็มๆ", "หนีไม่พ้นหรอก"]],
+    "phran/rider": ["phran-rider", ["หมาป่าข้า หิวแล้วนะ", "วิ่งแข่งกันไหม", "เกาะแน่นๆ ล่ะ"]],
+    "phran/rider!": ["phran-rider", ["กัดเลย", "ไล่ให้ทันสิ"]],
+    "phran/defender": ["phran-defender", ["หลบหลังข้าได้เลย", "กระดองนี้ หนากว่าที่คิดนะ", "ข้าไม่ขยับ"]],
+    "phran/defender!": ["phran-defender", ["ถอยไป", "ชนเลย"]],
+    "phran/swordsman": ["phran-swordsman", ["ดาบนี้ ทำจากเขาอสูร", "ขอตัวที่แข็งแกร่งที่สุด", "อย่าขวางทางล่า"]],
+    "phran/swordsman!": ["phran-swordsman", ["ขาดสองท่อน", "จบในดาบเดียว"]],
+    "phran/catapult": ["phran-catapult", ["อยากฟังเพลงกล่อมอสูรไหม", "พวกมันฟังข้าคนเดียวนะ", "เป่าเบาๆ ก็ตื่นแล้ว"]],
+    "phran/catapult!": ["phran-catapult", ["ตื่นได้แล้ว เด็กๆ", "เอาอีกรอบสิ"]],
+    "phran/knight": ["phran-knight", ["ฝูงล่า ตามข้ามา", "คืนนี้ เราจะได้ของใหญ่", "เขี้ยวข้า ลับไว้แล้ว"]],
+    "phran/knight!": ["phran-knight", ["ขย้ำมัน", "ตัวต่อไป", "ไม่มีใครรอด"]],
+    "phran/giant": ["phran-giant", ["คุกเข่าก่อน แล้วค่อยพูด", "อสูรทุกตัว ก้มหัวให้ข้า", "มองตาข้าสิ"]],
+    "phran/giant!": ["phran-giant", ["หัตถ์ราตรี", "อยู่ในกำมือข้าแล้ว", "แหลกซะ"]],
+    "phran/eclipse": ["phran-eclipse", ["ตะวัน ข้ากลืนมาแล้ว", "ข้าหิว", "มนุษย์ ช่างเล็กนัก"]],
+    "phran/eclipse!": ["phran-eclipse", ["กลืนแผ่นดิน", "จงมืดมิด"]],
+    "phran/grow": ["phran-catapult", ["โตแล้ว เก่งมากเลย", "ดูสิ ตัวใหญ่ขึ้นแล้ว"]],
+    "phran/capture": ["phran-knight", ["ปักธงเขี้ยวไว้ตรงนี้", "ถิ่นนี้ เป็นของนักล่าแล้ว"]],
+    "phran/level": ["phran-giant", ["ดี ถิ่นของข้าใหญ่ขึ้นแล้ว"]],
+    "phran/win": ["phran-giant", ["การล่าจบแล้ว ข้าชนะ"]]
   }
 }

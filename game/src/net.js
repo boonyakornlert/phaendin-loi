@@ -10,7 +10,7 @@ export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g
 export const plain = (s, n = 200) => String(s ?? '').replace(/[<>"'`&\\]/g, '').slice(0, n);
 /** nothing from the other side may carry markup into the page */
 export const scrub = o => (typeof o === 'string' ? plain(o) : Array.isArray(o) ? o.map(scrub) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [plain(k, 40), scrub(v)])) : o);
-export const print = S => { let h = 7; const s = JSON.stringify([S.turn, S.cur, S.rng, S.units, S.cities, S.graves, S.fires, S.players.map(p => [p.stars, p.techs, p.souls, p.alive, p.pending]), S.tiles.map(t => [t.t, t.b, t.res, t.owner])]); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; };
+export const print = S => { let h = 7; const s = JSON.stringify([S.turn, S.cur, S.rng, S.units, S.cities, S.graves, S.fires, S.wild, S.rocks, S.belly, S.players.map(p => [p.stars, p.techs, p.souls, p.alive, p.pending]), S.tiles.map(t => [t.t, t.b, t.res, t.owner])]); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; };
 /** every order carries the fingerprint of all orders before it, so two histories of equal length are never taken for the same one */
 const chain = (c, a) => { const s = c + JSON.stringify([a.k, a.u, a.d, a.x, a.y, a.city, a.id, a.type]); let h = 5; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) + s.charCodeAt(i)) | 0; return h; };
 const KINDS = new Set(['move', 'attack', 'capture', 'ruin', 'heal', 'promote', 'disband', 'summon', 'split', 'join', 'shift', 'power', 'haunt', 'ship', 'train', 'tile', 'tech', 'reward', 'end']);

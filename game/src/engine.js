@@ -1,21 +1,29 @@
 // Pure game logic: no DOM, no Three.js. State is plain JSON so it can be saved.
-import { TRIBES, unitDef, shipDef, SHIPS, TRAINABLE, TECHS, ACTIONS, REWARDS, DIFF, SOUL_MAX, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, SPLIT, TWIN, POWERS, powerId, rewardsFor, ZONE_TURNS, SEAL_DMG, PULL, DUEL, isGiant, FIRE_TURNS, FIRE_DMG } from './rules.js';
+import { TRIBES, unitDef, shipDef, SHIPS, TRAINABLE, TECHS, ACTIONS, REWARDS, DIFF, SOUL_MAX, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, SPLIT, TWIN, POWERS, powerId, rewardsFor, ZONE_TURNS, SEAL_DMG, PULL, DUEL, isGiant, FIRE_TURNS, FIRE_DMG, KINDS, GROW, LEGEND, GROW_TURNS, ROCK_TURNS, BURN, isBeast } from './rules.js';
 
 export const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 export const at = (S, x, y) => (x < 0 || y < 0 || x >= S.size || y >= S.size ? null : S.tiles[y * S.size + x]);
 export const unitAt = (S, x, y) => S.units.find(u => u.x === x && u.y === y);
 export const cityOf = (S, id) => S.cities.find(c => c.id === id);
 export const cityAt = (S, x, y) => S.cities.find(c => c.x === x && c.y === y);
-export const has = (S, p, tech) => S.players[p].techs.includes(tech);
-export const base = (S, u) => unitDef(u.type, S.players[u.p].tribe);      // the unit itself, whatever it stands on
+export const has = (S, p, tech) => p >= 0 && S.players[p].techs.includes(tech);
+const tribeOf = (S, p) => (p < 0 ? 'phran' : S.players[p].tribe);      // wild beasts belong to nobody and wear the hunters' models
+/** beasts nobody has caught yet; they live outside S.units with p = -1 and only strike back */
+export const wildAt = (S, x, y) => (S.wild || []).find(w => w.x === x && w.y === y);
+export const wildOf = (S, id) => (S.wild || []).find(w => w.id === id);
+export const rockAt = (S, x, y) => (S.rocks || []).find(r => r.x === x && r.y === y);
+/** land the sun eater has bitten off: { p, u, x, y, t, tiles, units } */
+export const holeAt = (S, x, y) => (S.belly || []).find(b => b.tiles.some(([a, c]) => a === x && c === y));
+const vacant = (S, x, y) => !unitAt(S, x, y) && !wildAt(S, x, y) && !rockAt(S, x, y) && !holeAt(S, x, y);
+export const base = (S, u) => unitDef(u.type, tribeOf(S, u.p));      // the unit itself, whatever it stands on
 export const boatOf = (S, u) => (isWater(at(S, u.x, u.y)) ? u.boat || (isGiant(u.type) ? 'jug' : 'raft') : null);
-export const def = (S, u) => { const b = boatOf(S, u); return b ? shipDef(b, u.type, S.players[u.p].tribe) : base(S, u); };
+export const def = (S, u) => { const b = boatOf(S, u); return b ? shipDef(b, u.type, tribeOf(S, u.p)) : base(S, u); };
 export const citiesOf = (S, p) => S.cities.filter(c => c.p === p);
 export const unitsOf = (S, p) => S.units.filter(u => u.p === p);
 export const isWater = t => t.t === 'water' || t.t === 'ocean';
-export const explored = (S, p, x, y) => !!S.players[p].seen[y * S.size + x];
-const ghost = (S, p) => S.players[p].tribe === 'takhon';
-const undead = (S, p) => S.players[p].tribe === 'phidip';
+export const explored = (S, p, x, y) => p < 0 || !!S.players[p].seen[y * S.size + x];
+const ghost = (S, p) => tribeOf(S, p) === 'takhon';
+const undead = (S, p) => tribeOf(S, p) === 'phidip';
 const flies = (S, u) => ghost(S, u.p) || def(S, u).skills.has('fly');
 export const graveAt = (S, x, y) => (S.graves || []).find(g => g.x === x && g.y === y);
 export const fireAt = (S, x, y) => (S.fires || []).find(f => f.x === x && f.y === y);
@@ -127,9 +135,79 @@ export function newGame({ size = 14, tribes = ['kacha', 'hemman'], human = 0, mo
     if (TRIBES[p.tribe].start === 'spirit') p.souls = 1;
     reveal(S, p.id, c.x, c.y, 2);
   });
+  if (tribes.includes('phran')) stock(S, caps);
   startTurn(S, [], true);
   return S;
 }
+
+// ------------------------------------------------------------ wild beasts, only in games with the hunters
+const lair = (S, t) => !isWater(t) && t.t !== 'mountain' && !t.village && !t.ruin && vacant(S, t.x, t.y) && !graveAt(S, t.x, t.y) && S.cities.every(c => cheb(c, t) > 1);
+function beast(S, type, t) { const d = unitDef(type, 'phran'), w = { id: S.nextId++, type, p: -1, x: t.x, y: t.y, hp: d.hp, max: d.hp, kills: 0, vet: false, mv: false, at: false, fresh: false, home: -1, haunt: false, sick: 0 }; (S.wild ||= []).push(w); return w; }
+const herd = S => Math.round(S.size * S.size / 42);
+function stock(S, caps) {
+  const bag = []; const kind = () => { if (!bag.length) { bag.push(...KINDS); for (let i = 4; i > 0; i--) { const j = Math.floor(rand(S) * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } } return 'k' + bag.pop(); };
+  const spots = (a, b, from) => S.tiles.filter(t => lair(S, t) && from.some(c => cheb(c, t) >= a && cheb(c, t) <= b) && !(S.wild || []).some(w => cheb(w, t) < 2));
+  for (const p of S.players) if (p.tribe === 'phran') for (let i = 0; i < 2; i++) { const t = pick(S, spots(2, 3, [caps[p.id]])); if (t) beast(S, kind(), t); }      // two cubs within reach of every hunters' camp
+  for (let n = herd(S); n > 0; n--) { const t = pick(S, spots(3, 99, caps).filter(q => caps.every(c => cheb(c, q) > 2))); if (t) beast(S, kind(), t); }
+  const far = S.tiles.filter(t => lair(S, t)).map(t => [Math.min(...caps.map(c => cheb(c, t))) - Math.hypot(t.x - S.size / 2, t.y - S.size / 2) * .5 + rand(S), t]).sort((a, b) => b[0] - a[0])[0]; if (far) beast(S, LEGEND, far[1]);
+}
+/** once a round the wild ones lick their wounds and wander; every fifth round another cub turns up */
+function prowl(S, ev) {
+  if (!S.wild) return;
+  for (const w of S.wild) { const calm = w.hp === w.max; w.hp = Math.min(w.max, w.hp + 1); if (!calm || w.type === LEGEND || rand(S) > .28) continue; const t = pick(S, [...around(S, w.x, w.y)].filter(q => lair(S, q) && q.owner < 0)); if (t) { const from = [w.x, w.y]; w.x = t.x; w.y = t.y; ev.push({ e: 'move', u: w.id, path: [from, [t.x, t.y]] }); } }
+  if (S.turn % 5 === 0 && S.wild.length < herd(S)) { const t = pick(S, S.tiles.filter(q => lair(S, q) && q.owner < 0 && S.units.every(u => cheb(u, q) > 2))); if (t) ev.push({ e: 'wild', u: beast(S, 'k' + pick(S, KINDS), t).id }); }
+}
+/** how many beasts a camp can keep, and how many it has */
+export const packMax = (S, p) => 2 + citiesOf(S, p).length, pack = (S, p) => S.units.filter(u => u.p === p && !u.fake && isBeast(u.type)).length + (S.belly || []).reduce((a, b) => a + b.units.filter(u => u.p === p && isBeast(u.type)).length, 0);
+export const catchable = (S, u) => (S.wild || []).filter(w => cheb(w, u) <= 1 && w.hp * 2 <= w.max);
+/** striking a wild beast: it hits back but never joins a war; the one who fells it is paid in stars */
+function hunt(S, u, w, ev) {
+  const r = preview(S, u, w), A = def(S, u), far = cheb(u, w) > 1 || A.range > 1; u.at = false; u.fresh = false; u.mv = A.skills.has('escape'); w.hp -= r.dmg; ev.push({ e: 'attack', u: u.id, d: w.id, dmg: r.dmg, far });
+  if (r.kill) { const n = w.type === LEGEND ? 10 : 3; S.wild.splice(S.wild.indexOf(w), 1); S.players[u.p].stars += n; S.players[u.p].kills++; u.kills++; ev.push({ e: 'die', u: w.id, x: w.x, y: w.y }, { e: 'text', x: w.x, y: w.y, text: `+${n} ดาว` }); if (GROW[u.type]) grown(S, u, ev); }
+  else if (r.back) { u.hp -= r.back; ev.push({ e: 'attack', u: w.id, d: u.id, dmg: r.back, far, back: true }); if (u.hp <= 0) kill(S, u, -1, ev); }
+  if (A.skills.has('crack') && S.units.includes(u)) { u.hp -= 2; ev.push({ e: 'hurt', u: u.id, dmg: 2, crack: true }); if (u.hp <= 0) kill(S, u, -1, ev); }
+}
+function grown(S, u, ev) { const k = u.hp / u.max; reshape(S, u, GROW[u.type], k); u.hp = Math.min(u.max, u.hp + 3); delete u.age; ev.push({ e: 'grow', u: u.id }); moved(S, u, ev); }
+/** the tiles a straight skill runs over */
+export const ray = (S, u, e, n = 3) => { const dx = Math.sign(e.x - u.x), dy = Math.sign(e.y - u.y), L = []; for (let i = 1; i <= n; i++) { const t = at(S, u.x + dx * i, u.y + dy * i); if (!t) break; L.push(t); } return L; };
+const inline = (u, e) => { const a = Math.abs(e.x - u.x), b = Math.abs(e.y - u.y); return !a || !b || a === b; };
+const dry = (S, e) => !isWater(at(S, e.x, e.y)) && !cityAt(S, e.x, e.y);
+/** the 3 x 3 bite: never a city, a village, a friend or the beast itself */
+export const biteOf = (S, u, e) => [at(S, e.x, e.y), ...around(S, e.x, e.y)].filter(t => { const q = unitAt(S, t.x, t.y); return !cityAt(S, t.x, t.y) && !t.village && !(q && q.p === u.p) && !wildAt(S, t.x, t.y) && !rockAt(S, t.x, t.y) && !holeAt(S, t.x, t.y); });
+/** the other enemy a victim is thrown against */
+const partner = (S, from, e, p, r) => S.units.filter(q => q.p !== p && q !== e && cheb(q, from) <= r && dry(S, q) && explored(S, p, q.x, q.y)).sort((a, b) => cheb(a, e) - cheb(b, e) || a.id - b.id)[0];
+function fling(S, e, o, ev, how) { const t = cheb(e, o) <= 1 ? null : [...around(S, o.x, o.y)].filter(q => footing(S, e, q)).sort((a, b) => cheb(a, e) - cheb(b, e) || a.y - b.y || a.x - b.x)[0]; if (t) { e.x = t.x; e.y = t.y; e.fresh = false; delete e.boat; moved(S, e, ev); } return [e.x, e.y]; }
+function beastPower(S, u, e, L, ev, hurt) {
+  const p = u.p, R = ['gcrag', 'gforge'].includes(u.type) ? ray(S, u, e) : [];
+  switch (u.type) {
+    case 'gcrag': for (const t of R) {
+      const q = unitAt(S, t.x, t.y); if (q && q.p !== p && !hurt(q, 5) && !isGiant(q.type) && !cityAt(S, q.x, q.y) && !isWater(t)) { const dx = Math.sign(e.x - u.x), dy = Math.sign(e.y - u.y), s = [[-dy, dx], [dy, -dx]].map(([a, b]) => at(S, q.x + a, q.y + b)).find(z => footing(S, q, z)); if (s) { const from = [q.x, q.y]; shove(S, q, s, ev, 'push'); if (S.seals?.length) spring(S, q, [from, [q.x, q.y]], ev); } }
+      if (vacant(S, t.x, t.y) && !isWater(t) && t.t !== 'mountain' && !cityAt(S, t.x, t.y) && !t.village && !t.ruin) (S.rocks ||= []).push({ x: t.x, y: t.y, p, t: ROCK_TURNS });
+    } break;
+    case 'gforge': for (const t of R) { const q = unitAt(S, t.x, t.y); if (q && q.p !== p) hurt(q, 5); } S.fires ||= []; for (const t of R) { if (isWater(t) || holeAt(S, t.x, t.y)) continue; const f = fireAt(S, t.x, t.y), v = { p, t: FIRE_TURNS, lava: true }; if (f) Object.assign(f, v); else S.fires.push({ x: t.x, y: t.y, ...v }); } break;
+    case 'gwhale': { const o = partner(S, e, e, p, 3), from = [e.x, e.y]; let to = from; if (o) to = fling(S, e, o, ev); else { const t = [...around(S, e.x, e.y, 2)].filter(q => footing(S, e, q)).sort((a, b) => cheb(b, u) - cheb(a, u) || a.y - b.y || a.x - b.x)[0]; if (t) { e.x = t.x; e.y = t.y; e.fresh = false; moved(S, e, ev); to = [t.x, t.y]; } } ev.push({ e: 'spew', u: u.id, d: e.id, o: o?.id, from, to }); hurt(e, 5); if (o) hurt(o, 4); break; }
+    case 'giant': { const o = partner(S, u, e, p, 3), from = [e.x, e.y], at2 = o && [o.x, o.y]; const to = o ? fling(S, e, o, ev) : from; ev.push({ e: 'clap', u: u.id, d: e.id, o: o?.id, from, to, at: at2 }); if (!hurt(e, o ? 6 : 7) && !o && !sturdy(e)) { e.haunt = true; ev.push({ e: 'haunt', u: u.id, d: e.id }); } if (o) hurt(o, 6); break; }
+    case 'gcat': {
+      const s = [...around(S, u.x, u.y)].filter(t => footing(S, u, t)), F = []; for (let i = 0; i < 2 && s.length; i++) { const t = s.splice(Math.floor(rand(S) * s.length), 1)[0], f = { ...u, id: S.nextId++, x: t.x, y: t.y, fake: u.id, life: 2, mv: false, at: false, fresh: false, kills: 0, vet: false }; delete f.cool; delete f.last; S.units.push(f); F.push(f); moved(S, f, ev); }
+      const k = Math.floor(rand(S) * (F.length + 1)); if (k) { const f = F[k - 1]; [u.x, f.x] = [f.x, u.x]; [u.y, f.y] = [f.y, u.y]; } ev.push({ e: 'veil', u: u.id, who: F.map(f => f.id) }); break;
+    }
+    case 'ggrove': for (const q of L) { if (q.p === p) { const n = Math.min(4, q.max - q.hp); q.sick = 0; if (n > 0) { q.hp += n; ev.push({ e: 'heal', u: q.id, n }); } } else { q.haunt = true; ev.push({ e: 'haunt', u: u.id, d: q.id, root: true }); } } break;
+    case 'catapult': e.mv = e.at = true; ev.push({ e: 'ready', u: e.id, both: true }); break;
+    case LEGEND: {
+      const T = biteOf(S, u, e), V = T.map(t => unitAt(S, t.x, t.y)).filter(Boolean), B = { p, u: u.id, x: e.x, y: e.y, t: 2, tiles: T.map(t => [t.x, t.y]), units: [] };
+      ev.push({ e: 'bite', u: u.id, x: e.x, y: e.y, tiles: B.tiles, who: V.map(q => q.id), dmg: BURN }); for (const q of V) { if (q.fake) { kill(S, q, p, ev); continue; } S.units.splice(S.units.indexOf(q), 1); B.units.push(q); } (S.belly ||= []).push(B); digest(S, B, u, ev); break;
+    }
+  }
+}
+/** everyone in the stomach burns */
+function digest(S, B, u, ev) { const out = []; for (const q of [...B.units]) { q.hp -= BURN; if (q.hp > 0) continue; B.units.splice(B.units.indexOf(q), 1); S.units.push(q); q.gone = true; if (u) u.kills++; out.push(q); kill(S, q, B.p, ev); } if (out.length && u) ev.push({ e: 'text', x: u.x, y: u.y, text: `เผาในท้อง ${out.length} ตัว` }); }
+/** the land comes back with whoever is left on it */
+function spit(S, B, ev) {
+  S.belly.splice(S.belly.indexOf(B), 1); const L = B.units.filter(q => S.players[q.p].alive);
+  for (const q of L) { q.mv = q.at = q.fresh = false; if (q.home >= 0 && cityOf(S, q.home)?.p !== q.p) q.home = -1; S.units.push(q); } ev.push({ e: 'spit', x: B.x, y: B.y, tiles: B.tiles, who: L.map(q => q.id) });
+}
+/** if the sun eater falls, its stomach opens at once */
+function settleBelly(S, ev) { for (const B of [...(S.belly || [])]) { const o = S.units.find(q => q.id === B.u); if (!o || o.p !== B.p) spit(S, B, ev); } }
 
 function carve(S, from, to) {
   // cheapest path where water is expensive; water on the path becomes land
@@ -211,13 +289,13 @@ export function cityIncome(S, c) {
 export function income(S, p) {
   return Math.max(0, citiesOf(S, p).reduce((a, c) => a + cityIncome(S, c), 0) + (S.players[p].human ? 0 : DIFF[S.diff].bonus));
 }
-export const supported = (S, c) => S.units.filter(u => u.home === c.id).length;
+export const supported = (S, c) => S.units.filter(u => u.home === c.id).length + (S.belly || []).reduce((a, b) => a + b.units.filter(u => u.home === c.id).length, 0);
 export const capacity = c => c.level + 1;
 
 export function score(S, p) {
   const P = S.players[p];
   let s = P.seen.reduce((a, b) => a + b, 0) * 5 + P.techs.reduce((a, t) => a + TECHS[t].tier * 100, 0);
-  for (const u of S.units) if (u.p === p) s += unitDef(u.type, P.tribe).cost * 5;
+  for (const u of S.units) if (u.p === p && !u.fake) s += unitDef(u.type, P.tribe).cost * 5;
   for (const c of S.cities) if (c.p === p) s += 100 + 50 * (c.level - 1) + c.parks * 250 + c.pop * 5;
   for (const t of S.tiles) if (ownerOf(S, t) === p) { s += 20; if (t.b === 'temple') s += 100 * Math.min(5, 1 + Math.floor((S.turn - t.built) / 3)); }
   return s;
@@ -255,6 +333,7 @@ export function moves(S, u) {
   const n = S.size, d = def(S, u), start = at(S, u.x, u.y), sea = isWater(start), g = !sea && flies(S, u);
   const deep = has(S, u.p, 'rafting'), dock = has(S, u.p, 'fishing'), climb = g || has(S, u.p, 'climbing');
   const occ = new Map(S.units.map(q => [q.y * n + q.x, q]));
+  const solid = new Set([...(S.wild || []), ...(S.rocks || [])].map(q => q.y * n + q.x)); for (const b of S.belly || []) for (const [x, y] of b.tiles) solid.add(y * n + x);
   const total = d.mv;
   const roadlike = t => t.road && [u.p, -1].includes(ownerOf(S, t)) || S.cities.some(c => c.x === t.x && c.y === t.y && c.p === u.p);
   const zoc = t => !g && [...around(S, t.x, t.y)].some(q => { const e = occ.get(q.y * n + q.x); return e && e.p !== u.p; });
@@ -265,7 +344,7 @@ export function moves(S, u) {
     if (left < best.get(ck) || left <= 0) continue;
     for (const t of around(S, c.x, c.y)) {
       const k = t.y * n + t.x, e = occ.get(k);
-      if (!explored(S, u.p, t.x, t.y) || (e && e.p !== u.p)) continue;
+      if (!explored(S, u.p, t.x, t.y) || (e && e.p !== u.p) || solid.has(k)) continue;
       if (isWater(t) && (isWater(c) ? t.t === 'ocean' && !deep : !(dock && t.b === 'port' && ownerOf(S, t) === u.p))) continue;   // the only way onto the water is a port of your own
       if (t.t === 'mountain' && !climb) continue;
       const road = roadlike(c) && roadlike(t);
@@ -287,14 +366,16 @@ export function moves(S, u) {
 export function targets(S, u, x = u.x, y = u.y) {
   if (!u.at) return [];
   const w = def(S, { ...u, x, y }), r = w.range; if (!w.atk) return [];
-  return S.units.filter(e => e.p !== u.p && cheb({ x, y }, e) <= r && explored(S, u.p, e.x, e.y));
+  const L = S.units.filter(e => e.p !== u.p && cheb({ x, y }, e) <= r && explored(S, u.p, e.x, e.y));
+  if (S.wild) for (const e of S.wild) if (cheb({ x, y }, e) <= r && explored(S, u.p, e.x, e.y)) L.push(e);
+  return L;
 }
 
 export function defBonus(S, u) {
   const t = at(S, u.x, u.y), c = cityAt(S, u.x, u.y);
   let b = 1;
-  if (c && c.p === u.p && def(S, u).skills.has('fortify')) b = c.wall ? 4 : 1.5;
-  else if (!ghost(S, u.p) && (t.t === 'forest' && (has(S, u.p, 'archery') || S.players[u.p].tribe === 'jamlaeng') || t.t === 'mountain' && has(S, u.p, 'climbing'))) b = 1.5;
+  if (c && c.p === u.p) b = def(S, u).skills.has('fortify') ? (c.wall ? 4 : 2) : 1.3;      // owner, 2027-01-02: whoever holds a city felt a little weak (was 1.5, and nothing for units without fortify)
+  else if (!ghost(S, u.p) && (t.t === 'forest' && (has(S, u.p, 'archery') || tribeOf(S, u.p) === 'jamlaeng') || t.t === 'mountain' && has(S, u.p, 'climbing'))) b = 1.5;
   return b * (u.haunt ? .5 : 1) * (u.guard ? 1.5 : 1);
 }
 
@@ -311,7 +392,7 @@ export function preview(S, a, d, ax = a.x, ay = a.y) {
 
 // ------------------------------------------------------------ what can be done where
 export function tileActions(S, p, x, y) {
-  const t = at(S, x, y), out = []; if (!t || t.village || t.ruin || cityAt(S, x, y) || !explored(S, p, x, y)) return out;
+  const t = at(S, x, y), out = []; if (!t || t.village || t.ruin || cityAt(S, x, y) || holeAt(S, x, y) || !explored(S, p, x, y)) return out;
   const o = ownerOf(S, t), ring = [...around(S, x, y)];
   for (const [id, a] of Object.entries(ACTIONS)) {
     if (!has(S, p, a.tech)) continue;
@@ -347,6 +428,8 @@ export function shipOptions(S, u) {
 }
 export function unitActions(S, u) {
   const out = [], P = S.players[u.p], t = at(S, u.x, u.y), c = cityAt(S, u.x, u.y), d = base(S, u);
+  if (u.fake) return out;
+  if (P.tribe === 'phran' && u.type === 'warrior' && u.at && !isWater(t) && pack(S, u.p) < packMax(S, u.p) && catchable(S, u).length) out.push('catch');
   if (u.fresh) {
     if (!d.skills.has('nocap') && (t.village || c && c.p !== u.p)) out.push('capture');
     if (t.ruin) out.push('ruin');
@@ -374,6 +457,16 @@ export function powerOn(S, u) {
     case 'giant': return foe(PULL).filter(e => !isWater(at(S, e.x, e.y)) && !cityAt(S, e.x, e.y)).sort((a, b) => def(S, b).cost - def(S, a).cost || cheb(a, u) - cheb(b, u) || a.id - b.id);
     case 'giant2': return zoneOf(S, u) ? [] : foe(2);
   }
+  if (S.players[u.p].tribe === 'phran') switch (u.type) {
+    case 'gcrag': case 'gforge': return foe(3).filter(e => inline(u, e));
+    case 'gwhale': return foe(2).filter(e => dry(S, e) && !isGiant(e.type));
+    case 'giant': return foe(3).filter(e => dry(S, e));
+    case 'gcat': return foe(4).length && !S.units.some(q => q.fake === u.id) && [...around(S, u.x, u.y)].some(t => footing(S, u, t)) ? [u] : [];
+    case 'ggrove': { const a = foe(2).filter(e => !e.haunt), b = S.units.filter(e => e.p === u.p && !e.fake && cheb(e, u) <= 2 && (e.hp < e.max || e.sick)); return a.length || b.length > 1 ? [...a, ...b] : []; }
+    case 'catapult': return pal.filter(e => e !== u && isBeast(e.type) && !e.fake && !e.mv && !e.at && !e.haunt).sort((a, b) => base(S, b).cost - base(S, a).cost || a.id - b.id);
+    case LEGEND: return holeAt(S, u.x, u.y) || (S.belly || []).some(b => b.u === u.id) ? [] : foe(4).filter(e => cheb(e, u) > 0 && !cityAt(S, e.x, e.y));
+    default: return [];
+  }
   switch (u.type) {
     case 'bwarrior': return u.mv ? [] : [u];
     case 'barcher': return pal.filter(e => e.hp < e.max || e.sick);
@@ -391,15 +484,16 @@ export const hauntTargets = (S, u) => S.units.filter(e => e.p !== u.p && !e.haun
 export const otherHalf = (S, u) => (u.type === 'head' ? S.units.find(q => q.id === u.half && q.type === 'husk') : u.type === 'husk' ? S.units.find(q => q.half === u.id && q.type === 'head') : undefined);
 function reshape(S, u, type, k) { u.type = type; u.max = base(S, u).hp + (u.vet ? 5 : 0); u.hp = Math.max(1, Math.min(u.max, Math.ceil(u.max * k - 1e-6))); }
 /** the free tile beside the caster that lies closest to the enemy */
-function trapSpot(S, u) { const foe = S.units.filter(e => e.p !== u.p && explored(S, u.p, e.x, e.y)), near = t => Math.min(99, ...foe.map(e => cheb(e, t) * 10 + Math.abs(e.x - t.x) + Math.abs(e.y - t.y))); return [...around(S, u.x, u.y)].filter(t => !isWater(t) && !unitAt(S, t.x, t.y) && !cityAt(S, t.x, t.y) && !t.village && !sealAt(S, t.x, t.y)).sort((a, b) => near(a) - near(b) || a.y - b.y || a.x - b.x)[0]; }
+function trapSpot(S, u) { const foe = S.units.filter(e => e.p !== u.p && explored(S, u.p, e.x, e.y)), near = t => Math.min(99, ...foe.map(e => cheb(e, t) * 10 + Math.abs(e.x - t.x) + Math.abs(e.y - t.y))); return [...around(S, u.x, u.y)].filter(t => !isWater(t) && vacant(S, t.x, t.y) && !cityAt(S, t.x, t.y) && !t.village && !sealAt(S, t.x, t.y)).sort((a, b) => near(a) - near(b) || a.y - b.y || a.x - b.x)[0]; }
 /** where a unit may be pulled or pushed to */
-const footing = (S, e, t) => t && !isWater(t) && (t.t !== 'mountain' || has(S, e.p, 'climbing') || flies(S, e)) && !unitAt(S, t.x, t.y) && !cityAt(S, t.x, t.y) && !t.village && !t.ruin;
+const footing = (S, e, t) => t && !isWater(t) && (t.t !== 'mountain' || has(S, e.p, 'climbing') || flies(S, e)) && vacant(S, t.x, t.y) && !cityAt(S, t.x, t.y) && !t.village && !t.ruin;
 function shove(S, e, t, ev, how) { const from = [e.x, e.y]; e.x = t.x; e.y = t.y; e.fresh = false; ev.push({ e: 'move', u: e.id, path: [from, [t.x, t.y]], how }); moved(S, e, ev); }
 /** hidden paper on the ground goes off under the first enemy to cross it */
 function spring(S, u, path, ev) { for (const [x, y] of path.slice(1)) { const f = sealAt(S, x, y); if (!f || f.p === u.p) continue; S.seals.splice(S.seals.indexOf(f), 1); const n = sturdy(u) ? SEAL_DMG / 2 : SEAL_DMG; u.hp -= n; ev.push({ e: 'seal', x, y, on: false }, { e: 'hurt', u: u.id, dmg: n }); if (u.hp <= 0) { kill(S, u, f.p, ev); return true; } } return false; }
 /** one against one in the Weaver's pocket world. Time stands still for her first two blows; no ground, no walls and no friends count in there */
 function fight(S, u, d, ev) {
   const blow = (a, b, k) => { const A = base(S, a), B = base(S, b), x = A.atk * a.hp / a.max, y = B.def * b.hp / b.max; return Math.max(1, Math.round(x / (x + y) * A.atk * 4.5 * k * (sturdy(b) ? .5 : 1))); };
+  if (d.fake) { kill(S, d, u.p, ev); return; }
   const hits = [], hp = [u.hp, d.hp]; for (const w of ['u', 'u', 'd', 'u']) { const [a, b] = w === 'u' ? [u, d] : [d, u], n = blow(a, b, w === 'u' ? DUEL : .8); hits.push([w, n]); b.hp -= n; if (b.hp <= 0) break; }
   ev.push({ e: 'duel', u: u.id, d: d.id, hits, hp }); if (d.hp <= 0) { u.kills++; kill(S, d, u.p, ev); } else if (u.hp <= 0) { d.kills++; kill(S, u, d.p, ev); } else if (!sturdy(d)) { d.haunt = true; ev.push({ e: 'haunt', u: u.id, d: d.id }); }
 }
@@ -409,7 +503,7 @@ function toll(S, z, ev) { ev.push({ e: 'toll', x: z.x, y: z.y, r: z.r }); for (c
 function settleZones(S, ev) { if (!S.zones?.length) return; S.zones = S.zones.filter(z => { const o = S.units.find(q => q.id === z.u), ok = z.t > 0 && o && o.p === z.p && o.x === z.x && o.y === z.y && o.hp * 2 >= z.hp; if (!ok) ev.push({ e: 'zone', on: false, x: z.x, y: z.y, r: z.r, kind: z.kind, broke: z.t > 0 }); return ok; }); }
 function summonSpot(S, u) {
   const foe = S.units.filter(e => e.p !== u.p);
-  return [...around(S, u.x, u.y)].filter(t => !isWater(t) && !unitAt(S, t.x, t.y) && !cityAt(S, t.x, t.y))
+  return [...around(S, u.x, u.y)].filter(t => !isWater(t) && vacant(S, t.x, t.y) && !cityAt(S, t.x, t.y))
     .sort((a, b) => Math.min(...foe.map(e => cheb(e, a)), 99) - Math.min(...foe.map(e => cheb(e, b)), 99))[0];
 }
 
@@ -418,7 +512,7 @@ function summonSpot(S, u) {
 function infect(S, by, d, ev, venom = false) { if ((undead(S, by) || venom) && !undead(S, d.p) && d.sick !== by + 1) { d.sick = by + 1; ev.push({ e: 'sick', u: d.id, venom }); } }
 /** an enemy that was already sick when it fell gets up again on the other side */
 function turned(S, d, p, ev, force = false) {
-  if (!undead(S, p) || !force && d.sick !== p + 1 || isWater(at(S, d.x, d.y)) || cityAt(S, d.x, d.y) || unitAt(S, d.x, d.y)) return false;
+  if (d.fake || !undead(S, p) || !force && d.sick !== p + 1 || isWater(at(S, d.x, d.y)) || cityAt(S, d.x, d.y) || unitAt(S, d.x, d.y)) return false;
   const g = spawn(S, 'spirit', p, d.x, d.y, -1, false); ev.push({ e: 'spawn', u: g.id, rise: true }); moved(S, g, ev); return true;
 }
 /** dragon breath keeps burning on the target tile and the four beside it */
@@ -436,7 +530,7 @@ function burnTick(S, p, ev) {
 /** every ghost climbs out of its grave once, unless an enemy is standing on it */
 function rise(S, p, ev) {
   for (const g of (S.graves || []).filter(q => q.p === p)) {
-    const sit = unitAt(S, g.x, g.y), c = cityAt(S, g.x, g.y); if (sit && sit.p === p) continue;
+    const sit = unitAt(S, g.x, g.y), c = cityAt(S, g.x, g.y); if (sit && sit.p === p || !sit && !vacant(S, g.x, g.y)) continue;
     S.graves.splice(S.graves.indexOf(g), 1);
     if (sit || c && c.p !== p) { ev.push({ e: 'crush', x: g.x, y: g.y, p }); continue; }
     const h = cityOf(S, g.home), u = spawn(S, g.type, p, g.x, g.y, h && h.p === p && supported(S, h) < capacity(h) ? h.id : -1, false);
@@ -445,13 +539,14 @@ function rise(S, p, ev) {
 }
 function kill(S, d, byP, ev) {
   S.units.splice(S.units.indexOf(d), 1);
-  ev.push({ e: 'die', u: d.id, x: d.x, y: d.y });
+  if (d.fake) { ev.push({ e: 'die', u: d.id, x: d.x, y: d.y, poof: true }); return; }      // only a shadow
+  ev.push({ e: 'die', u: d.id, x: d.x, y: d.y, gone: d.gone }); for (const f of S.units.filter(q => q.fake === d.id)) { S.units.splice(S.units.indexOf(f), 1); ev.push({ e: 'die', u: f.id, x: f.x, y: f.y, poof: true }); }
   S.players[d.p].lost++;
   if (byP >= 0) S.players[byP].kills++;
   for (const P of S.players) if (P.alive && P.tribe === 'takhon' && P.souls < SOUL_MAX && S.units.some(u => u.p === P.id && cheb(u, d) <= 2)) {
     P.souls++; ev.push({ e: 'soul', p: P.id, x: d.x, y: d.y });
   }
-  if (undead(S, d.p) && !['spirit', 'giant', 'bgiant', 'giant2', 'head', 'husk'].includes(d.type) && !d.risen && !isWater(at(S, d.x, d.y)) && !graveAt(S, d.x, d.y)) {
+  if (undead(S, d.p) && !['spirit', 'giant', 'bgiant', 'giant2', 'head', 'husk'].includes(d.type) && !d.risen && !d.gone && !isWater(at(S, d.x, d.y)) && !graveAt(S, d.x, d.y)) {
     (S.graves ||= []).push({ p: d.p, x: d.x, y: d.y, type: d.type, home: d.home, vet: d.vet, kills: d.kills }); ev.push({ e: 'grave', x: d.x, y: d.y });
   }
 }
@@ -467,7 +562,7 @@ function moved(S, u, ev, r = sight(S, u)) {
 }
 function eliminate(S, p, ev) {
   const P = S.players[p]; if (!P.alive || citiesOf(S, p).length) return;
-  P.alive = false; P.pending = []; if (S.fires) S.fires = S.fires.filter(f => f.p !== p); if (S.seals) S.seals = S.seals.filter(f => f.p !== p); if (S.graves) S.graves = S.graves.filter(g => g.p !== p);
+  P.alive = false; P.pending = []; if (S.fires) S.fires = S.fires.filter(f => f.p !== p); if (S.seals) S.seals = S.seals.filter(f => f.p !== p); if (S.graves) S.graves = S.graves.filter(g => g.p !== p); if (S.rocks) S.rocks = S.rocks.filter(r => r.p !== p); for (const b of S.belly || []) b.units = b.units.filter(q => q.p !== p);
   for (const u of unitsOf(S, p)) { S.units.splice(S.units.indexOf(u), 1); ev.push({ e: 'die', u: u.id, x: u.x, y: u.y }); }
   ev.push({ e: 'out', p });
   const alive = S.players.filter(q => q.alive);
@@ -480,7 +575,7 @@ function giantAt(S, c, ev, type = 'giant') {
   const sit = unitAt(S, c.x, c.y);
   let x = c.x, y = c.y;
   if (sit) {
-    const free = [...around(S, c.x, c.y, 1), ...around(S, c.x, c.y, 2)].find(t => !isWater(t) && t.t !== 'mountain' && !unitAt(S, t.x, t.y) && !cityAt(S, t.x, t.y));
+    const free = [...around(S, c.x, c.y, 1), ...around(S, c.x, c.y, 2)].find(t => !isWater(t) && t.t !== 'mountain' && vacant(S, t.x, t.y) && !cityAt(S, t.x, t.y));
     if (!free) { S.players[c.p].stars += 10; ev.push({ e: 'text', x, y, text: '+10 ดาว' }); return; }
     if (sit.p === c.p) { const from = [sit.x, sit.y]; sit.x = free.x; sit.y = free.y; ev.push({ e: 'move', u: sit.id, path: [from, [free.x, free.y]] }); moved(S, sit, ev); }
     else { x = free.x; y = free.y; }
@@ -502,7 +597,7 @@ function explore(S, p, x, y, ev) {
   if (all.length) ev.push({ e: 'reveal', p, tiles: all });
 }
 
-export function apply(S, a) { const ev = act(S, a); settleZones(S, ev); return ev; }
+export function apply(S, a) { const ev = act(S, a); settleZones(S, ev); settleBelly(S, ev); return ev; }
 function act(S, a) {
   const ev = [], p = S.cur, P = S.players[p];
   if (S.over) return ev;
@@ -523,12 +618,14 @@ function act(S, a) {
       break;
     }
     case 'attack': {
-      const d = S.units.find(q => q.id === a.d); if (!d || !targets(S, u).includes(d)) return ev;
+      const d = S.units.find(q => q.id === a.d) || wildOf(S, a.d); if (!d || !targets(S, u).includes(d)) return ev;
+      if (d.p < 0) { hunt(S, u, d, ev); break; }
+      if (d.fake) { const A = def(S, u); u.at = false; u.fresh = false; u.mv = A.skills.has('escape'); ev.push({ e: 'attack', u: u.id, d: d.id, dmg: 0, far: cheb(u, d) > 1 || A.range > 1, miss: true }); kill(S, d, p, ev); break; }
       const r = preview(S, u, d), A = def(S, u), far = cheb(u, d) > 1 || A.range > 1;
       u.last = d.id; d.hp -= r.dmg; u.at = false; u.fresh = false; u.mv = A.skills.has('escape');
       ev.push({ e: 'attack', u: u.id, d: d.id, dmg: r.dmg, far });
       if (r.kill) {
-        u.kills++; kill(S, d, p, ev);
+        u.kills++; kill(S, d, p, ev); if (GROW[u.type]) grown(S, u, ev);
         if (A.skills.has('possess')) { if (!cityAt(S, d.x, d.y) && !isWater(at(S, d.x, d.y))) { const g = spawn(S, 'spirit', p, d.x, d.y, -1, false); ev.push({ e: 'spawn', u: g.id }); } }
         else if (!turned(S, d, p, ev, A.skills.has('raise')) && !far) {
           const t = at(S, d.x, d.y);
@@ -583,7 +680,7 @@ function act(S, a) {
       if (o === 'tech') { const id = pick(S, open); P.techs.push(id); text = 'พบคัมภีร์: ' + TECHS[id].name; ev.push({ e: 'tech', p, id }); }
       if (o === 'pop') { addPop(S, cap, 3, ev); text = 'ผู้อพยพ +3 ประชากรสู่เมืองหลวง'; }
       if (o === 'friend') {
-        const f = [...around(S, u.x, u.y)].find(q => !isWater(q) && q.t !== 'mountain' && !unitAt(S, q.x, q.y) && !cityAt(S, q.x, q.y) && !q.village);
+        const f = [...around(S, u.x, u.y)].find(q => !isWater(q) && q.t !== 'mountain' && vacant(S, q.x, q.y) && !cityAt(S, q.x, q.y) && !q.village);
         if (f) { const v = spawn(S, 'swordsman', p, f.x, f.y, -1, false); v.vet = true; v.max += 5; v.hp = v.max; ev.push({ e: 'spawn', u: v.id }); text = 'พบมิตรเก่า: จอมดาบทหารผ่านศึก'; }
         else { P.stars += 10; text = 'พบสมบัติ +10 ดาว'; }
       }
@@ -594,6 +691,11 @@ function act(S, a) {
       if (!unitActions(S, u).includes('heal')) return ev;
       const n = Math.min(u.max - u.hp, healing(S, u));
       u.hp += n; u.sick = 0; u.mv = u.at = u.fresh = false; ev.push({ e: 'heal', u: u.id, n });
+      break;
+    }
+    case 'catch': {
+      if (!unitActions(S, u).includes('catch')) return ev; const C = catchable(S, u), w = C.find(q => q.id === a.d) || C.sort((x, y) => base(S, y).cost - base(S, x).cost || x.id - y.id)[0];
+      S.wild.splice(S.wild.indexOf(w), 1); u.mv = u.at = u.fresh = false; const n = spawn(S, w.type, p, w.x, w.y, -1, false); n.hp = Math.max(w.hp, Math.ceil(n.max / 2)); ev.push({ e: 'catch', u: u.id, w: w.id, n: n.id }); moved(S, n, ev);
       break;
     }
     case 'promote': if (!unitActions(S, u).includes('promote')) return ev; u.vet = true; u.max += 5; u.hp = u.max; ev.push({ e: 'promote', u: u.id }); break;
@@ -623,8 +725,9 @@ function act(S, a) {
       break;
     }
     case 'power': {
-      if (!unitActions(S, u).includes('power')) return ev; let L = powerOn(S, u); if (powerId(u.type, P.tribe) === 'ygiant') L = [L.find(e => e.id === a.d) || L[0]]; const hurt = (e, n) => { e.hp -= n; ev.push({ e: 'hurt', u: e.id, dmg: n }); if (e.hp <= 0) { u.kills++; kill(S, e, p, ev); return true; } };
-      const id = powerId(u.type, P.tribe), W = POWERS[id]; ev.push({ e: 'power', u: u.id, id, on: L.map(e => [e.x, e.y]) }); u.cool = W.cool || 4; u.fresh = false; if (!W.free) u.at = u.mv = false;
+      if (!unitActions(S, u).includes('power')) return ev; let L = powerOn(S, u); if (POWERS[powerId(u.type, P.tribe)].pick || u.type === 'catapult' && P.tribe === 'phran') L = [L.find(e => e.id === a.d) || L[0]]; const hurt = (e, n) => { e.hp -= n; ev.push({ e: 'hurt', u: e.id, dmg: n }); if (e.hp <= 0) { u.kills++; kill(S, e, p, ev); return true; } };
+      const id = powerId(u.type, P.tribe), W = POWERS[id]; ev.push({ e: 'power', u: u.id, id, on: L.map(e => [e.x, e.y]), d: L[0].id }); u.cool = W.cool || 4; u.fresh = false; if (!W.free) u.at = u.mv = false;
+      if (P.tribe === 'phran') { beastPower(S, u, L[0], L, ev, hurt); break; }
       if (P.tribe === 'yantra') {
         if (W.duel) { fight(S, u, L[0], ev); break; }
         if (!W.zone) { (S.seals ||= []).push({ x: L[0].x, y: L[0].y, p }); ev.push({ e: 'seal', x: L[0].x, y: L[0].y, on: true }); break; }
@@ -713,7 +816,7 @@ function act(S, a) {
             finish(S, S.players.filter(q => q.alive).map(q => q.id).sort((x, y) => score(S, y) - score(S, x))[0], ev);
             return ev;
           }
-          S.cur = 0; S.turn++;
+          S.cur = 0; S.turn++; prowl(S, ev);
         }
       } while (!S.players[S.cur].alive);
       startTurn(S, ev);
@@ -728,11 +831,13 @@ function startTurn(S, ev, first = false) {
   if (S.turn > 1) P.stars += income(S, p);
   ev.push({ e: 'turn', p });
   for (const u of unitsOf(S, p)) {
-    const free = !u.haunt; u.haunt = false; delete u.shift; delete u.guard; if (u.cool && !--u.cool) delete u.cool; u.mv = u.at = u.fresh = free;
+    const free = !u.haunt; u.haunt = false; delete u.shift; delete u.guard; if (u.cool && !--u.cool) delete u.cool; u.mv = u.at = u.fresh = free; if (u.fake) u.at = u.fresh = false; if (GROW[u.type] && (u.age = (u.age || 0) + 1) >= GROW_TURNS) grown(S, u, ev);
     if (u.life !== undefined && --u.life < 0) { S.units.splice(S.units.indexOf(u), 1); ev.push({ e: 'die', u: u.id, x: u.x, y: u.y, fade: true }); }
     else if (u.type === 'head' && !otherHalf(S, u)) { u.hp -= 2; if (u.hp > 0) ev.push({ e: 'rot', u: u.id, n: 2 }); else kill(S, u, -1, ev); }
     else if (u.sick && u.hp > 1) { u.hp--; ev.push({ e: 'rot', u: u.id }); }
   }
+  if (S.rocks?.length) { for (const r of S.rocks) if (r.p === p) r.t--; S.rocks = S.rocks.filter(r => r.t > 0); }
+  for (const B of [...(S.belly || [])]) if (B.p === p) { B.t--; digest(S, B, S.units.find(q => q.id === B.u), ev); if (B.t <= 0) spit(S, B, ev); }
   for (const z of S.zones || []) if (z.p === p) z.t--; settleZones(S, ev); for (const z of [...(S.zones || [])]) if (z.p === p && z.kind === 'bell') toll(S, z, ev);
   burnTick(S, p, ev); rise(S, p, ev);
   for (const g of unitsOf(S, p)) if (def(S, g).skills.has('aura')) for (const d of S.units.filter(q => q.p !== p && cheb(q, g) <= 1)) {
