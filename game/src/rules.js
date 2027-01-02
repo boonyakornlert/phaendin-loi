@@ -48,7 +48,7 @@ export const TRIBES = {
     ],
   },
   rachan: {
-    name: 'บางระจัน', title: 'เผ่าบางระจัน', color: '#8a5a2b', ground: '#c9b765', tech: 'strategy', special: true, stars: 9,
+    name: 'บางระจัน', title: 'เผ่าบางระจัน', color: '#8a5a2b', ground: '#c9b765', tech: 'strategy', special: true, stars: 8,
     desc: 'ชาวบ้านที่ลุกขึ้นสู้ด้วยดาบ ควาย และปืนใหญ่ที่หล่อกันเอง ยิ่งเจ็บยิ่งฮึด ยิ่งอยู่ด้วยกันยิ่งแกร่ง',
     rate: { crop: 1.3, forest: .8 }, cities: ['บางระจัน', 'โพธิ์เก้าต้น', 'บ้านระจัน', 'ทุ่งควาย', 'สี่บัวทอง', 'โพทะเล', 'คอทราย', 'ห้วยไผ่', 'ลานข้าว', 'บ้านขุนโลก'],
     skills: [
@@ -73,9 +73,24 @@ export const TRIBES = {
       ['จุดอ่อน: ร่างสัตว์เปราะ', 'ร่างที่บุกเก่งจะป้องกันต่ำ ต้องแปลงกลับให้ทัน'],
     ],
   },
+  yantra: {
+    name: 'เก้ายันต์', title: 'สำนักเก้ายันต์', color: '#16a7a6', ground: '#a9c4b4', tech: null, special: true, stars: 9,
+    desc: 'สำนักอาคมกลางหมอก ศิษย์หนุ่มสาวสู้ด้วยยันต์ คำสัตย์ และสิงห์กระดาษ เจ้าสำนักทั้งสองกางอนาเขตของตัวเองได้',
+    rate: { fruit: 1.3, animal: 1.2, crop: 1.2 }, cities: ['เก้ายันต์', 'หอระฆัง', 'ม่านหยก', 'กี่ทอง', 'ประตูจันทร์', 'ธารหมึก', 'ผาผนึก', 'สนหมอก', 'ลานสัตย์', 'เงากระดาษ'],
+    skills: [
+      ['อนาเขต: โรงทอชะตา', 'นางพญาทอชะตากางด้ายในระยะ 1 ช่อง ลากศัตรูไกลถึง 3 ช่องเข้ามาสูงสุด 3 ตัว ตัวที่โดนลากขยับไม่ได้ในตาถัดไป ศัตรูข้างในสวนกลับไม่ได้'],
+      ['อนาเขต: ลานร้อยระฆัง', 'คุณชายระฆังจันทร์กางลานกว้าง 2 ช่องรอบตัว ระฆังลั่นทันทีและทุกต้นตา ศัตรูข้างในเจ็บทุกตัว ยิ่งใกล้ยิ่งเจ็บ'],
+      ['กติกาอนาเขต', 'อยู่ได้ 2 ตา แล้วพัก 5 ตา แตกทันทีถ้าเจ้าของเดิน ตาย หรือเลือดเหลือไม่ถึงครึ่งของตอนกาง ถ้าซ้อนกับอนาเขตศัตรู ฝ่ายที่เลือดน้อยกว่าแตก พลโล่ทุกเผ่าเจ็บครึ่งเดียว'],
+      ['หมัดซ้ำรอย', 'นักมวยคาดเชือกตีตัวเดิมซ้ำ แรงขึ้น 50%'],
+      ['วางยันต์', 'มือปายันต์วางยันต์บนพื้นข้างตัว ศัตรูที่เดินผ่านเจ็บ 4'],
+      ['คำสัตย์', 'มือสัตย์ที่ยังไม่เดินในตานี้ ตีแรงขึ้น 40%'],
+      ['หุ่นคุ้มภัย', 'เพื่อนที่ยืนติดหุ่นพยนต์เจ็บน้อยลง 25%'],
+      ['จุดอ่อน: ต้องวางแผน', 'ทหารส่วนใหญ่แรงเมื่ออยู่ถูกที่ ถ้าโดนบุกกระจายจะเสียเปรียบ'],
+    ],
+  },
 };
 /** how each tribe likes to be played, and how hard it is to learn (1 to 3) */
-const PLAY = {kacha: ['บุกไวตั้งแต่ตาแรก',1],hemman: ['คุมภูเขาและแร่ ได้จอมดาบเร็ว',1],saharin: ['โตไวจากไร่และผลไม้',1],hedprai: ['ล่าสัตว์โตไว ซุ่มในป่า',1],takhon: ['ก่อกวนด้วยภูตและหลอกหลอน',3],phidip: ['รบยืดเยื้อ ยิ่งตายยิ่งมาก',2],rachan: ['ตั้งรับในค่าย แล้วสู้เป็นกลุ่ม',2],jamlaeng: ['พลิกแพลงด้วย 2 ร่างและสกิล',3]};
+const PLAY = {kacha: ['บุกไวตั้งแต่ตาแรก',1],hemman: ['คุมภูเขาและแร่ ได้จอมดาบเร็ว',1],saharin: ['โตไวจากไร่และผลไม้',1],hedprai: ['ล่าสัตว์โตไว ซุ่มในป่า',1],takhon: ['ก่อกวนด้วยภูตและหลอกหลอน',3],phidip: ['รบยืดเยื้อ ยิ่งตายยิ่งมาก',2],rachan: ['ตั้งรับในค่าย แล้วสู้เป็นกลุ่ม',2],jamlaeng: ['พลิกแพลงด้วย 2 ร่างและสกิล',3],yantra: ['วางกับดัก แล้วกางอนาเขตปิดเกม',3]};
 export const TRIBE_IDS = Object.keys(TRIBES); for (const t of TRIBE_IDS) [TRIBES[t].plays, TRIBES[t].hard] = PLAY[t];
 
 // cost, hp, atk, def, mv, range, skills
@@ -95,14 +110,20 @@ export const UNITS = {
 };
 /** second bodies of the shapeshifters; health is shared, so both forms of a pair have the same */
 export const TWIN = {}; for (const t of ['warrior', 'archer', 'rider', 'defender', 'swordsman', 'catapult', 'knight', 'giant']) { UNITS['b' + t] = { ...UNITS[t], tech: 'none' }; TWIN[t] = 'b' + t; TWIN['b' + t] = t; }
+UNITS.giant2 = { ...UNITS.giant };      // the second master of the Nine Seals school
 /** one active skill per beast body; it takes the place of an attack and then rests for three turns */
 export const POWERS = {
   bwarrior: { name: 'กระโจน', desc: 'เดินได้อีกครั้งในตานี้', free: true }, barcher: { name: 'ปีกเยียวยา', desc: 'ตัวเองและเพื่อนรอบตัว +4 เลือด หายพิษ' },
   brider: { name: 'นำฝูง', desc: 'เพื่อนรอบตัวที่เดินแล้ว 2 ตัวเดินได้อีก' }, bdefender: { name: 'กระดองคุ้มภัย', desc: 'ตัวเองและเพื่อนรอบตัวป้องกัน +50% ถึงตาหน้า' },
   bswordsman: { name: 'ม้วนมรณะ', desc: 'ศัตรูที่อ่อนสุดข้างตัวเจ็บ 6 และขยับไม่ได้' }, bcatapult: { name: 'ม่านพิษ', desc: 'ศัตรูทุกตัวในระยะ 2 ช่องเจ็บ 1 และโดนพิษ' },
   bknight: { name: 'คำรามสยบ', desc: 'ศัตรูรอบตัวขยับไม่ได้ในตาถัดไป ป้องกันเหลือครึ่ง' }, bgiant: { name: 'คลื่นนาคา', desc: 'ศัตรูทุกตัวในระยะ 2 ช่องเจ็บ 4' },
+  yarcher: { name: 'วางยันต์', desc: 'วางกับดักข้างตัว ศัตรูเดินผ่านเจ็บ 4', cool: 2 },
+  ygiant: { name: 'โรงทอชะตา', desc: 'กางอนาเขต ลากศัตรูไกล 3 ช่องเข้ามา ขยับและสวนกลับไม่ได้', zone: 1, cool: 6 }, ygiant2: { name: 'ลานร้อยระฆัง', desc: 'กางอนาเขตกว้าง 2 ช่อง ศัตรูข้างในเจ็บทุกตา', zone: 2, cool: 6 },
 };
-export const isGiant = t => t === 'giant' || t === 'bgiant';
+/** which active skill this body has, if any */
+export const powerId = (type, tribe) => (tribe === 'yantra' ? (POWERS['y' + type] ? 'y' + type : null) : tribe === 'jamlaeng' && POWERS[type] ? type : null);
+export const ZONE_TURNS = 2, SEAL_DMG = 4, PULL = 3;
+export const isGiant = t => t === 'giant' || t === 'bgiant' || t === 'giant2';
 /** the krasue and the two halves she comes apart into */
 export const SPLIT = 'catapult';
 const SPECIAL = {
@@ -140,6 +161,14 @@ const SPECIAL = {
     catapult: { name: 'หมองู', cost: 9, atk: 2.5, def: .5, range: 3, skills: new Set(['stiff']), desc: 'เป่าปี่ร่ายมนตร์ไกล 3 ช่อง แปลงเป็นงูจงอาง' }, bcatapult: { name: 'งูจงอาง', cost: 9, atk: 2, def: 1, mv: 1, range: 2, skills: new Set(['dash', 'venom']), desc: 'พ่นพิษไกล 2 ช่อง เหยื่อเสียเลือดทุกตา' },
     knight: { name: 'เจ้าชายสิงห์', cost: 9, atk: 2.5, def: 2, mv: 2, skills: new Set(['dash', 'fortify']), desc: 'ง้าวทองตั้งรับมั่นคง แปลงเป็นราชสีห์' }, bknight: { name: 'ราชสีห์หิมพานต์', cost: 9, atk: 3, def: 1, mv: 3, skills: new Set(['dash', 'persist']), desc: 'ฆ่าแล้วตีต่อได้ไม่จำกัด' },
     giant: { name: 'เจ้าหญิงนาค', hp: 35, atk: 2.5, def: 4, mv: 1, range: 2, skills: new Set(['super']), desc: 'ร่ายแก้วไกล 2 ช่อง แปลงเป็นพญานาค' }, bgiant: { name: 'พญานาค', hp: 35, atk: 4, def: 2.5, mv: 2, range: 1, skills: new Set(['super', 'splash']), desc: 'พุ่งใส่ทั้งกลุ่ม ศัตรูข้างเป้าหมายเจ็บด้วยครึ่งหนึ่ง' },
+  },
+  yantra: {
+    warrior: { name: 'นักมวยคาดเชือก', skills: new Set(['dash', 'fortify', 'combo']), desc: 'ตีตัวเดิมซ้ำ แรงขึ้น 50%' }, archer: { name: 'มือปายันต์', desc: 'ปาไกล 2 ช่อง และวางยันต์ดักบนพื้นได้' },
+    rider: { name: 'ผู้ขี่สิงห์กระดาษ', skills: new Set(['dash', 'escape', 'fly', 'fortify']), desc: 'สิงห์พับกระโดดข้ามป่าเขา ตีแล้วเดินหนีได้' }, defender: { name: 'หุ่นพยนต์', skills: new Set(['fortify', 'ward']), desc: 'หุ่นฟางเฝ้าสำนัก เพื่อนที่ยืนติดกันเจ็บน้อยลง 25%' },
+    swordsman: { name: 'มือสัตย์', skills: new Set(['dash', 'oath']), desc: 'ถ้ายังไม่เดินในตานี้ ตีแรงขึ้น 40%' }, catapult: { name: 'มือซอสะท้าน', skills: new Set(['stiff', 'push']), desc: 'คลื่นเสียงไกล 3 ช่อง ดันศัตรูถอยไป 1 ช่อง' },
+    knight: { name: 'ขุนสิงห์ผนึก', desc: 'สิงห์กระดาษเกราะทองเหลือง ฆ่าแล้วตีต่อได้ไม่จำกัด' },
+    giant: { name: 'นางพญาทอชะตา', hp: 35, atk: 3.5, def: 3, mv: 1, range: 2, skills: new Set(['super']), desc: 'ด้ายคมไกล 2 ช่อง กางอนาเขตลากศัตรูเข้ามาได้' },
+    giant2: { name: 'คุณชายระฆังจันทร์', hp: 40, atk: 4, def: 3.5, mv: 1, range: 1, skills: new Set(['super']), desc: 'ยกสองนิ้วแล้วระฆังทั้งฟ้าก็ลั่น กางอนาเขตโจมตีทั้งพื้นที่ได้' },
   },
   kacha: { rider: { name: 'ควาญช้าง' }, knight: { name: 'ขุนช้างศึก' }, giant: { name: 'ยักษ์ทวารบาล' } },
   hemman: { rider: { name: 'ผู้ขี่หมีขาว' }, knight: { name: 'ขุนหมีน้ำแข็ง' }, giant: { name: 'อสูรน้ำแข็ง' } },
@@ -224,6 +253,8 @@ export const REWARDS = {
 };
 // stars per turn on top of what a human capital earns. Hard and crazy follow the original; easy and normal were made gentler
 // for the owner, 2026-12-31. slip: how often a bot unit lets a chance to attack go by
+/** the gifts a city offers; the Nine Seals school chooses between its two masters */
+export const rewardsFor = (level, tribe) => { const r = REWARDS[Math.min(5, level)]; return tribe === 'yantra' && level >= 5 ? [['giant', 'นางพญาทอชะตา', 'อนาเขตลากศัตรูเข้ามาแล้วตรึงไว้'], ['giant2', 'คุณชายระฆังจันทร์', 'อนาเขตโจมตีทั้งพื้นที่ทุกตา'], r[0]] : r; };
 export const DIFF = { easy: { name: 'ง่าย', bonus: -2, slip: .45 }, normal: { name: 'ปกติ', bonus: -1, slip: .15 }, hard: { name: 'ยาก', bonus: 1 }, crazy: { name: 'โหด', bonus: 3 } };
 export const MAP_SIZE = { 1: 11, 2: 14, 3: 16, 4: 18 };      // by number of opponents
 export const SOUL_MAX = 12, SUMMON_COST = 3, HAUNT_COST = 2, SPIRIT_LIFE = 4, FIRE_TURNS = 2, FIRE_DMG = 2;

@@ -45,6 +45,17 @@ import { TRIBE_IDS } from '../src/rules.js';
   { const [S, u, [v]] = use('barcher', [[0, 'warrior', 1, 0, { hp: 3, sick: 2 }]]); assert.equal(v.hp, 7); assert.equal(v.sick, 0); }
   { const [S, u, [v]] = use('brider', [[0, 'warrior', 1, 0, { mv: false }]]); assert.ok(v.mv); }
   { const [S, u, [v, e]] = use('bdefender', [[0, 'warrior', 1, 0], [1, 'warrior', 3, 0]]); assert.ok(v.guard && u.guard); assert.equal(DB(S, v), 1.5); AP(S, { k: 'end' }); assert.ok(v.guard); AP(S, { k: 'end' }); assert.ok(!v.guard); assert.equal(u.cool, 3); }
+  // the Nine Seals school: domains, seals, oaths
+  const Y = (type, others, o = {}) => { const [S, put] = mk('yantra'), u = put(0, type, 0, 0, o), L = others.map(q => put(...q)); return [S, u, L, put]; };
+  { const [S, u, [a, b, c]] = Y('giant', [[1, 'warrior', 3, 0], [1, 'defender', 0, 2], [1, 'giant', 2, 2]]); AP(S, { k: 'power', u: u.id }); assert.equal(CH(a, u), 1); assert.equal(CH(b, u), 1); assert.equal(CH(c, u), 2); assert.ok(a.haunt && !b.haunt); assert.equal(S.zones.length, 1); assert.equal(PV(S, u, a).back, 0);
+    AP(S, { k: 'end' }); assert.ok(!a.mv); AP(S, { k: 'end' }); assert.equal(S.zones.length, 1); AP(S, { k: 'end' }); AP(S, { k: 'end' }); assert.equal(S.zones.length, 0); assert.ok(u.cool); }
+  { const [S, u, [a, b, c]] = Y('giant2', [[1, 'swordsman', 1, 0], [1, 'swordsman', 2, 0], [1, 'defender', 0, 1]]); AP(S, { k: 'power', u: u.id }); assert.deepEqual([a.hp, b.hp, c.hp], [11, 13, 13]); AP(S, { k: 'end' }); u.hp = 10; AP(S, { k: 'end' }); assert.equal(S.zones.length, 0); }      // beaten below half: the domain breaks
+  { const [S, u] = Y('giant2', [[1, 'swordsman', 2, 0]]); AP(S, { k: 'power', u: u.id }); u.mv = true; AP(S, { k: 'move', u: u.id, x: u.x, y: u.y + 1 }); assert.equal(S.zones.length, 0); }
+  { const [S, u, [v]] = Y('archer', [[1, 'warrior', 3, 0]]); AP(S, { k: 'power', u: u.id }); assert.equal(S.seals.length, 1); const f = S.seals[0]; AP(S, { k: 'end' }); v.x = f.x + 1; v.y = f.y; v.mv = true; AP(S, { k: 'move', u: v.id, x: f.x, y: f.y }); assert.equal(v.hp, 6); assert.equal(S.seals.length, 0); }
+  { const [S, u, [v]] = Y('warrior', [[1, 'defender', 1, 0]]); const d = PV(S, u, v).dmg; u.last = v.id; assert.ok(PV(S, u, v).dmg > d); }
+  { const [S, u, [v]] = Y('swordsman', [[1, 'defender', 1, 0]]); const d = PV(S, u, v).dmg; u.mv = false; assert.ok(PV(S, u, v).dmg < d); }
+  { const [S, u, [v]] = Y('catapult', [[1, 'defender', 2, 0]]); const x = v.x; AP(S, { k: 'attack', u: u.id, d: v.id }); assert.equal(v.x, x + 1); }
+  { const [S, u, [v], put] = Y('warrior', [[1, 'swordsman', 1, 0]]); const d = PV(S, v, u).dmg; put(0, 'defender', 0, 1); assert.ok(PV(S, v, u).dmg < d); }
   { const [S, put] = mk('jamlaeng'), u = put(0, 'bwarrior', 0, 0); assert.ok(!UA(S, u).includes('power')); AP(S, { k: 'move', u: u.id, x: u.x + 1, y: u.y }); assert.ok(UA(S, u).includes('power')); AP(S, { k: 'power', u: u.id }); assert.ok(u.mv && u.at); assert.ok(!UA(S, u).includes('power')); }
 }
 

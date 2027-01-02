@@ -1,5 +1,5 @@
 // Pure game logic: no DOM, no Three.js. State is plain JSON so it can be saved.
-import { TRIBES, unitDef, shipDef, SHIPS, TRAINABLE, TECHS, ACTIONS, REWARDS, DIFF, SOUL_MAX, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, SPLIT, TWIN, POWERS, isGiant, FIRE_TURNS, FIRE_DMG } from './rules.js';
+import { TRIBES, unitDef, shipDef, SHIPS, TRAINABLE, TECHS, ACTIONS, REWARDS, DIFF, SOUL_MAX, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, SPLIT, TWIN, POWERS, powerId, rewardsFor, ZONE_TURNS, SEAL_DMG, PULL, isGiant, FIRE_TURNS, FIRE_DMG } from './rules.js';
 
 export const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 export const at = (S, x, y) => (x < 0 || y < 0 || x >= S.size || y >= S.size ? null : S.tiles[y * S.size + x]);
@@ -19,6 +19,12 @@ const undead = (S, p) => S.players[p].tribe === 'phidip';
 const flies = (S, u) => ghost(S, u.p) || def(S, u).skills.has('fly');
 export const graveAt = (S, x, y) => (S.graves || []).find(g => g.x === x && g.y === y);
 export const fireAt = (S, x, y) => (S.fires || []).find(f => f.x === x && f.y === y);
+export const sealAt = (S, x, y) => (S.seals || []).find(f => f.x === x && f.y === y);
+/** domains opened by the masters: { u, p, x, y, r, kind, t, hp } */
+export const zoneOf = (S, u) => (S.zones || []).find(z => z.u === u.id);
+/** is this unit caught in someone else's weaving house? */
+export const woven = (S, u) => (S.zones || []).some(z => z.kind === 'weave' && z.p !== u.p && cheb(z, u) <= z.r);
+const sturdy = u => u.type === 'defender' || u.type === 'bdefender';
 export const healing = (S, u) => (ownerOf(S, at(S, u.x, u.y)) === u.p ? 4 : 2) * (has(S, u.p, 'medicine') ? 2 : 1) / (undead(S, u.p) ? 2 : 1);
 const ownerOf = (S, t) => (t.owner < 0 ? -1 : cityOf(S, t.owner).p);
 export const tileOwner = ownerOf;
@@ -297,9 +303,10 @@ export function defBonus(S, u) {
 /** villagers hit harder when hurt, and shoulder to shoulder */
 export const spirit = (S, u, x = u.x, y = u.y) => (S.players[u.p].tribe !== 'rachan' ? 1 : (u.hp <= u.max / 2 ? 1.5 : 1) * (1 + .1 * Math.min(3, S.units.filter(q => q.p === u.p && q !== u && q.id !== u.id && cheb(q, { x, y }) === 1).length)));
 export function preview(S, a, d, ax = a.x, ay = a.y) {
-  const A = def(S, { ...a, x: ax, y: ay }), D = def(S, d), k = spirit(S, a, ax, ay), atk = A.atk * k, af = atk * a.hp / a.max, df = D.def * d.hp / d.max * defBonus(S, d), tot = af + df;
-  const dmg = Math.round(af / tot * atk * 4.5), kill = dmg >= d.hp;
-  const reach = cheb({ x: ax, y: ay }, d) <= D.range && explored(S, d.p, ax, ay) && !D.skills.has('stiff');
+  const A = def(S, { ...a, x: ax, y: ay }), D = def(S, d), k = spirit(S, a, ax, ay) * (A.skills.has('combo') && a.last === d.id ? 1.5 : 1) * (A.skills.has('oath') && a.mv && ax === a.x && ay === a.y ? 1.4 : 1), atk = A.atk * k, af = atk * a.hp / a.max, df = D.def * d.hp / d.max * defBonus(S, d), tot = af + df;
+  const ward = !D.skills.has('ward') && S.units.some(q => q.p === d.p && q !== d && q.type === 'defender' && S.players[q.p].tribe === 'yantra' && !boatOf(S, q) && cheb(q, d) <= 1);
+  const dmg = Math.max(A.atk ? 1 : 0, Math.round(af / tot * atk * 4.5 * (ward ? .75 : 1))), kill = dmg >= d.hp;
+  const reach = cheb({ x: ax, y: ay }, d) <= D.range && explored(S, d.p, ax, ay) && !D.skills.has('stiff') && !woven(S, d);
   const back = kill || !reach ? 0 : Math.round(df / tot * D.def * 4.5 * (d.type === 'defender' || d.type === 'bdefender' ? .5 : .8));      // striking back is weaker than in the original, for shield bearers most of all (owner, 2026-12-31)
   return { dmg, back, kill, dies: back >= a.hp };
 }
@@ -356,7 +363,7 @@ export function unitActions(S, u) {
     if (u.type === SPLIT && summonSpot(S, u)) out.push('split');
     const q = otherHalf(S, u); if (q && cheb(q, u) <= 1) out.push('join');
   }
-  if (POWERS[u.type] && P.tribe === 'jamlaeng' && u.at && !u.cool && !isWater(t) && powerOn(S, u).length) out.push('power');
+  if (powerId(u.type, P.tribe) && u.at && !u.cool && !isWater(t) && powerOn(S, u).length) out.push('power');
   if (P.tribe === 'jamlaeng' && TWIN[u.type] && !u.shift && !isWater(t)) out.push('shift');
   if (has(S, u.p, 'faith') && (u.fresh) && u.type !== 'spirit') out.push('disband');
   return out;
@@ -364,6 +371,11 @@ export function unitActions(S, u) {
 /** everyone a beast's skill would touch right now */
 export function powerOn(S, u) {
   const foe = r => S.units.filter(e => e.p !== u.p && cheb(e, u) <= r && explored(S, u.p, e.x, e.y)), pal = S.units.filter(e => e.p === u.p && cheb(e, u) <= 1);
+  if (S.players[u.p].tribe === 'yantra') switch (u.type) {
+    case 'archer': { const t = foe(4).length && trapSpot(S, u); return t ? [t] : []; }
+    case 'giant': return zoneOf(S, u) ? [] : foe(PULL).filter(e => !isGiant(e.type) && !isWater(at(S, e.x, e.y)) && !cityAt(S, e.x, e.y)).sort((a, b) => cheb(a, u) - cheb(b, u) || def(S, b).cost - def(S, a).cost || a.id - b.id).slice(0, 3);
+    case 'giant2': return zoneOf(S, u) ? [] : foe(2);
+  }
   switch (u.type) {
     case 'bwarrior': return u.mv ? [] : [u];
     case 'barcher': return pal.filter(e => e.hp < e.max || e.sick);
@@ -380,6 +392,17 @@ export const hauntTargets = (S, u) => S.units.filter(e => e.p !== u.p && !e.haun
 /** head <-> headless body */
 export const otherHalf = (S, u) => (u.type === 'head' ? S.units.find(q => q.id === u.half && q.type === 'husk') : u.type === 'husk' ? S.units.find(q => q.half === u.id && q.type === 'head') : undefined);
 function reshape(S, u, type, k) { u.type = type; u.max = base(S, u).hp + (u.vet ? 5 : 0); u.hp = Math.max(1, Math.min(u.max, Math.ceil(u.max * k - 1e-6))); }
+/** the free tile beside the caster that lies closest to the enemy */
+function trapSpot(S, u) { const foe = S.units.filter(e => e.p !== u.p && explored(S, u.p, e.x, e.y)), near = t => Math.min(99, ...foe.map(e => cheb(e, t) * 10 + Math.abs(e.x - t.x) + Math.abs(e.y - t.y))); return [...around(S, u.x, u.y)].filter(t => !isWater(t) && !unitAt(S, t.x, t.y) && !cityAt(S, t.x, t.y) && !t.village && !sealAt(S, t.x, t.y)).sort((a, b) => near(a) - near(b) || a.y - b.y || a.x - b.x)[0]; }
+/** where a unit may be pulled or pushed to */
+const footing = (S, e, t) => t && !isWater(t) && (t.t !== 'mountain' || has(S, e.p, 'climbing') || flies(S, e)) && !unitAt(S, t.x, t.y) && !cityAt(S, t.x, t.y) && !t.village && !t.ruin;
+function shove(S, e, t, ev, how) { const from = [e.x, e.y]; e.x = t.x; e.y = t.y; e.fresh = false; ev.push({ e: 'move', u: e.id, path: [from, [t.x, t.y]], how }); moved(S, e, ev); }
+/** hidden paper on the ground goes off under the first enemy to cross it */
+function spring(S, u, path, ev) { for (const [x, y] of path.slice(1)) { const f = sealAt(S, x, y); if (!f || f.p === u.p) continue; S.seals.splice(S.seals.indexOf(f), 1); const n = sturdy(u) ? SEAL_DMG / 2 : SEAL_DMG; u.hp -= n; ev.push({ e: 'seal', x, y, on: false }, { e: 'hurt', u: u.id, dmg: n }); if (u.hp <= 0) { kill(S, u, f.p, ev); return true; } } return false; }
+/** bells: everyone inside is hurt, the closer the worse */
+function toll(S, z, ev) { ev.push({ e: 'toll', x: z.x, y: z.y, r: z.r }); for (const e of S.units.filter(q => q.p !== z.p && cheb(q, z) <= z.r)) { let n = cheb(e, z) <= 1 ? 4 : 2; if (sturdy(e)) n /= 2; e.hp -= n; ev.push({ e: 'hurt', u: e.id, dmg: n }); if (e.hp <= 0) { const o = S.units.find(q => q.id === z.u); if (o) o.kills++; kill(S, e, z.p, ev); } } }
+/** a domain falls when its master moves, dies or has lost half the health it was opened with */
+function settleZones(S, ev) { if (!S.zones?.length) return; S.zones = S.zones.filter(z => { const o = S.units.find(q => q.id === z.u), ok = z.t > 0 && o && o.p === z.p && o.x === z.x && o.y === z.y && o.hp * 2 >= z.hp; if (!ok) ev.push({ e: 'zone', on: false, x: z.x, y: z.y, r: z.r, kind: z.kind, broke: z.t > 0 }); return ok; }); }
 function summonSpot(S, u) {
   const foe = S.units.filter(e => e.p !== u.p);
   return [...around(S, u.x, u.y)].filter(t => !isWater(t) && !unitAt(S, t.x, t.y) && !cityAt(S, t.x, t.y))
@@ -424,7 +447,7 @@ function kill(S, d, byP, ev) {
   for (const P of S.players) if (P.alive && P.tribe === 'takhon' && P.souls < SOUL_MAX && S.units.some(u => u.p === P.id && cheb(u, d) <= 2)) {
     P.souls++; ev.push({ e: 'soul', p: P.id, x: d.x, y: d.y });
   }
-  if (undead(S, d.p) && !['spirit', 'giant', 'bgiant', 'head', 'husk'].includes(d.type) && !d.risen && !isWater(at(S, d.x, d.y)) && !graveAt(S, d.x, d.y)) {
+  if (undead(S, d.p) && !['spirit', 'giant', 'bgiant', 'giant2', 'head', 'husk'].includes(d.type) && !d.risen && !isWater(at(S, d.x, d.y)) && !graveAt(S, d.x, d.y)) {
     (S.graves ||= []).push({ p: d.p, x: d.x, y: d.y, type: d.type, home: d.home, vet: d.vet, kills: d.kills }); ev.push({ e: 'grave', x: d.x, y: d.y });
   }
 }
@@ -440,7 +463,7 @@ function moved(S, u, ev, r = sight(S, u)) {
 }
 function eliminate(S, p, ev) {
   const P = S.players[p]; if (!P.alive || citiesOf(S, p).length) return;
-  P.alive = false; P.pending = []; if (S.fires) S.fires = S.fires.filter(f => f.p !== p); if (S.graves) S.graves = S.graves.filter(g => g.p !== p);
+  P.alive = false; P.pending = []; if (S.fires) S.fires = S.fires.filter(f => f.p !== p); if (S.seals) S.seals = S.seals.filter(f => f.p !== p); if (S.graves) S.graves = S.graves.filter(g => g.p !== p);
   for (const u of unitsOf(S, p)) { S.units.splice(S.units.indexOf(u), 1); ev.push({ e: 'die', u: u.id, x: u.x, y: u.y }); }
   ev.push({ e: 'out', p });
   const alive = S.players.filter(q => q.alive);
@@ -449,7 +472,7 @@ function eliminate(S, p, ev) {
 }
 function finish(S, winner, ev) { S.over = { winner, turn: S.turn }; ev.push({ e: 'over', winner }); }
 
-function giantAt(S, c, ev) {
+function giantAt(S, c, ev, type = 'giant') {
   const sit = unitAt(S, c.x, c.y);
   let x = c.x, y = c.y;
   if (sit) {
@@ -458,7 +481,7 @@ function giantAt(S, c, ev) {
     if (sit.p === c.p) { const from = [sit.x, sit.y]; sit.x = free.x; sit.y = free.y; ev.push({ e: 'move', u: sit.id, path: [from, [free.x, free.y]] }); moved(S, sit, ev); }
     else { x = free.x; y = free.y; }
   }
-  const u = spawn(S, 'giant', c.p, x, y, c.id, false);
+  const u = spawn(S, type, c.p, x, y, c.id, false);
   ev.push({ e: 'spawn', u: u.id, big: true }); moved(S, u, ev);
 }
 
@@ -475,7 +498,8 @@ function explore(S, p, x, y, ev) {
   if (all.length) ev.push({ e: 'reveal', p, tiles: all });
 }
 
-export function apply(S, a) {
+export function apply(S, a) { const ev = act(S, a); settleZones(S, ev); return ev; }
+function act(S, a) {
   const ev = [], p = S.cur, P = S.players[p];
   if (S.over) return ev;
   const u = a.u ? S.units.find(q => q.id === a.u) : null;
@@ -490,13 +514,14 @@ export function apply(S, a) {
       ev.push({ e: 'move', u: u.id, path });
       const seen = []; for (const [x, y] of path) seen.push(...reveal(S, p, x, y, 1)); seen.push(...reveal(S, p, u.x, u.y, sight(S, u)));
       if (seen.length) ev.push({ e: 'reveal', p, tiles: seen });
+      if (S.seals?.length && spring(S, u, path, ev)) break;
       if (jug) smash(S, u, ev);
       break;
     }
     case 'attack': {
       const d = S.units.find(q => q.id === a.d); if (!d || !targets(S, u).includes(d)) return ev;
       const r = preview(S, u, d), A = def(S, u), far = cheb(u, d) > 1 || A.range > 1;
-      d.hp -= r.dmg; u.at = false; u.fresh = false; u.mv = A.skills.has('escape');
+      u.last = d.id; d.hp -= r.dmg; u.at = false; u.fresh = false; u.mv = A.skills.has('escape');
       ev.push({ e: 'attack', u: u.id, d: d.id, dmg: r.dmg, far });
       if (r.kill) {
         u.kills++; kill(S, d, p, ev);
@@ -519,6 +544,7 @@ export function apply(S, a) {
         const n = Math.floor(r.dmg / 2); if (n < 1) break; e.hp -= n; ev.push({ e: 'hurt', u: e.id, dmg: n });
         if (e.hp <= 0) { u.kills++; kill(S, e, p, ev); turned(S, e, p, ev, A.skills.has('raise')); } else infect(S, p, e, ev);
       }
+      if (A.skills.has('push') && d.hp > 0 && u.hp > 0 && !isGiant(d.type) && !cityAt(S, d.x, d.y) && !isWater(at(S, d.x, d.y))) { const t = at(S, d.x + Math.sign(d.x - u.x), d.y + Math.sign(d.y - u.y)); if (footing(S, d, t)) { const from = [d.x, d.y]; shove(S, d, t, ev, 'push'); if (S.seals?.length) spring(S, d, [from, [d.x, d.y]], ev); } }
       if (A.skills.has('soulfire')) ignite(S, p, d.x, d.y, ev);
       if (A.skills.has('crack')) { u.hp -= 2; ev.push({ e: 'hurt', u: u.id, dmg: 2, crack: true }); if (u.hp <= 0) kill(S, u, -1, ev); }
       if (A.skills.has('drain') && u.hp > 0 && u.hp < u.max) { const n = Math.min(u.max - u.hp, Math.ceil(r.dmg / 3)); u.hp += n; ev.push({ e: 'heal', u: u.id, n, drain: true }); }
@@ -594,7 +620,19 @@ export function apply(S, a) {
     }
     case 'power': {
       if (!unitActions(S, u).includes('power')) return ev; const L = powerOn(S, u), hurt = (e, n) => { e.hp -= n; ev.push({ e: 'hurt', u: e.id, dmg: n }); if (e.hp <= 0) { u.kills++; kill(S, e, p, ev); return true; } };
-      ev.push({ e: 'power', u: u.id, id: u.type, on: L.map(e => [e.x, e.y]) }); u.cool = 4; u.fresh = false; if (!POWERS[u.type].free) u.at = u.mv = false;
+      const id = powerId(u.type, P.tribe), W = POWERS[id]; ev.push({ e: 'power', u: u.id, id, on: L.map(e => [e.x, e.y]) }); u.cool = W.cool || 4; u.fresh = false; if (!W.free) u.at = u.mv = false;
+      if (P.tribe === 'yantra') {
+        if (!W.zone) { (S.seals ||= []).push({ x: L[0].x, y: L[0].y, p }); ev.push({ e: 'seal', x: L[0].x, y: L[0].y, on: true }); break; }
+        const z = { u: u.id, p, x: u.x, y: u.y, r: W.zone, kind: id === 'ygiant' ? 'weave' : 'bell', t: ZONE_TURNS, hp: u.hp }; S.zones ||= [];
+        for (const q of S.zones.filter(q => q.p !== p && cheb(q, z) <= q.r + z.r)) { const o = S.units.find(w => w.id === q.u); if (o && o.hp > u.hp) z.t = 0; else q.t = 0; }      // two domains meet: the healthier master keeps hers
+        S.zones.push(z); ev.push({ e: 'zone', on: true, x: z.x, y: z.y, r: z.r, kind: z.kind }); if (!z.t) { ev.push({ e: 'text', x: z.x, y: z.y, text: 'อนาเขตแพ้!' }); break; }
+        if (z.kind === 'bell') toll(S, z, ev);
+        else for (const e of L) {
+          if (cheb(e, u) > 1) { const t = [...around(S, u.x, u.y)].filter(t => footing(S, e, t)).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y) || a.y - b.y || a.x - b.x)[0]; if (!t) continue; shove(S, e, t, ev, 'pull'); }
+          if (!sturdy(e)) { e.haunt = true; ev.push({ e: 'haunt', u: u.id, d: e.id }); }
+        }
+        break;
+      }
       for (const e of L) {
         if (u.type === 'bwarrior') u.mv = true;
         if (u.type === 'barcher') { const n = Math.min(4, e.max - e.hp); e.hp += n; e.sick = 0; ev.push({ e: 'heal', u: e.id, n }); }
@@ -647,7 +685,7 @@ export function apply(S, a) {
       break;
     }
     case 'reward': {
-      const q = P.pending[0]; if (!q || !REWARDS[Math.min(5, q.level)].some(r => r[0] === a.id)) return ev;
+      const q = P.pending[0]; if (!q || !rewardsFor(q.level, P.tribe).some(r => r[0] === a.id)) return ev;
       P.pending.shift(); const c = cityOf(S, q.city);
       if (a.id === 'workshop') c.workshop = true;
       if (a.id === 'explorer') explore(S, p, c.x, c.y, ev);
@@ -656,7 +694,7 @@ export function apply(S, a) {
       if (a.id === 'growth') addPop(S, c, 3, ev);
       if (a.id === 'border') { c.border = 2; claim(S, c); const tiles = reveal(S, p, c.x, c.y, 3); if (tiles.length) ev.push({ e: 'reveal', p, tiles }); }
       if (a.id === 'park') c.parks++;
-      if (a.id === 'giant') giantAt(S, c, ev);
+      if (a.id === 'giant' || a.id === 'giant2') giantAt(S, c, ev, a.id);
       ev.push({ e: 'reward', city: c.id, id: a.id });
       break;
     }
@@ -694,6 +732,7 @@ function startTurn(S, ev, first = false) {
     else if (u.type === 'head' && !otherHalf(S, u)) { u.hp -= 2; if (u.hp > 0) ev.push({ e: 'rot', u: u.id, n: 2 }); else kill(S, u, -1, ev); }
     else if (u.sick && u.hp > 1) { u.hp--; ev.push({ e: 'rot', u: u.id }); }
   }
+  for (const z of S.zones || []) if (z.p === p) z.t--; settleZones(S, ev); for (const z of [...(S.zones || [])]) if (z.p === p && z.kind === 'bell') toll(S, z, ev);
   burnTick(S, p, ev); rise(S, p, ev);
   for (const g of unitsOf(S, p)) if (def(S, g).skills.has('aura')) for (const d of S.units.filter(q => q.p !== p && cheb(q, g) <= 1)) {
     d.hp -= 2; ev.push({ e: 'hurt', u: d.id, dmg: 2 }); if (d.hp <= 0) kill(S, d, p, ev);

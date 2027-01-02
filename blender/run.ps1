@@ -1,5 +1,5 @@
 # .\run.ps1 [-Show city|houses|units] [-What kacha,hemman,...]   runs the chosen targets, three at a time
-param([string]$Show = "", [string[]]$What = @("kacha", "hemman", "saharin", "hedprai", "takhon", "phidip", "rachan", "jamlaeng"), [int]$Max = 3)
+param([string]$Show = "", [string[]]$What = @("kacha", "hemman", "saharin", "hedprai", "takhon", "phidip", "rachan", "jamlaeng", "yantra"), [int]$Max = 3)
 $exe = "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 $root = Split-Path $PSScriptRoot
 $log = Join-Path $env:TEMP "tribe-build"; New-Item -ItemType Directory -Force $log | Out-Null

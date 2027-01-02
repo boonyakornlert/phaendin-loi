@@ -1,5 +1,5 @@
 # Builds every tribe, its cities, and the terrain. Run one target at a time:
-#   blender -b --factory-startup -P build_assets.py -- <output dir> <kacha|hemman|saharin|hedprai|takhon|phidip|rachan|jamlaeng|env> [units|city|houses]
+#   blender -b --factory-startup -P build_assets.py -- <output dir> <kacha|hemman|saharin|hedprai|takhon|phidip|rachan|jamlaeng|yantra|env> [units|city|houses]
 # Without the last word it exports GLB files; with it, it only renders a review sheet.
 # Units face -Y in Blender, which is +Z in the exported GLB.
 import bpy, bmesh, math, os, sys
@@ -2018,9 +2018,11 @@ exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "unde
 
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rachan.py"), encoding="utf8").read(), "rachan.py", "exec"), globals())
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "jamlaeng.py"), encoding="utf8").read(), "jamlaeng.py", "exec"), globals())
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "yantra.py"), encoding="utf8").read(), "yantra.py", "exec"), globals())
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ships.py"), encoding="utf8").read(), "ships.py", "exec"), globals())
 
 BUILDINGS = {
+    "yantra": dict(a=y1, b=y2, c=y3, d=y4, hall=y_hall, castle=y_castle, tower=y_tower, garden=y_garden),
     "rachan": dict(a=b1, b=b2, c=b3, d=b4, hall=b_hall, castle=b_castle, tower=b_tower, garden=b_garden),
     "jamlaeng": dict(a=j1, b=j2, c=j3, d=j4, hall=j_hall, castle=j_castle, tower=j_tower, garden=j_garden),
     "phidip": dict(a=n1, b=n2, c=n3, d=n4, hall=n_hall, castle=n_castle, tower=n_tower, garden=n_garden),
@@ -2042,7 +2044,7 @@ LAYOUT = {
 
 def ring_wall(P, tr):
     q = .97
-    st, sd = {"kacha": (PLASTER, GOLD_D), "hemman": (LOG, LOG_D), "saharin": (MUD, MUD_D), "hedprai": (WOOD, WOOD_D), "takhon": (hexc("EADFCB"), GW_D), "phidip": (ASH, ASH_D), "rachan": (PLANK, PLANK_D), "jamlaeng": (JW, JW_D)}[tr]
+    st, sd = {"kacha": (PLASTER, GOLD_D), "hemman": (LOG, LOG_D), "saharin": (MUD, MUD_D), "hedprai": (WOOD, WOOD_D), "takhon": (hexc("EADFCB"), GW_D), "phidip": (ASH, ASH_D), "rachan": (PLANK, PLANK_D), "jamlaeng": (JW, JW_D), "yantra": (YW, YW_D)}[tr]
     for (cx, cy), L, rz in (((-q, 0), 2.06, 90), ((0, q), 2.06, 0), ((-.42, -q), 1.2, 0), ((q, .42), 1.2, 90)):
         M = T(cx, cy, 0, rz=rz)
         if tr in ("hemman", "hedprai", "rachan"):          # palisade
@@ -2074,6 +2076,7 @@ def ring_wall(P, tr):
             loft(P, [(h + .02, .24, .24, 0, 0), (h + .42, .01, .01, 0, 0)], TEAM, 4, M)
         elif tr == "rachan": [bamboo(P, (.13, .13, h), (.13, .13, h + .2), .03, M @ T(rz=a * 90), 3) for a in range(4)]; thatch(P, M @ T(0, 0, h + .19), .42, .42, .24, 3); flagpole(P, x, y, h + .62, RED if gate else YANT)
         elif tr == "jamlaeng": jcap(P, M, h + .02, gate)
+        elif tr == "yantra": y_roof(P, M @ T(0, 0, h + .04), .4, .26, 1, 6); box(P, (0, -.11, h - .16), (.07, .02, .12), GLOW, M)
         elif tr == "saharin": dome(P, M, .22, h + .02, TURQ if gate else TEAM)
         elif tr == "hedprai": mcap(P, M, h + .03, .4, CAPR if not gate else CAP2, .22, CREAM, 8)
         elif tr == "hemman": loft(P, [(h + .02, .36, .36, 0, 0), (h + .05, .36, .36, 0, 0), (h + .34, .01, .01, 0, 0)], [TEAM_D, TEAM], 4, M); loft(P, [(h + .16, .23, .23, 0, 0), (h + .37, .01, .01, 0, 0)], SNOWC, 4, M)
@@ -2260,7 +2263,7 @@ def env_parts():
     beast("animal_saharin", hexc("E8924A"), hexc("B8662A"), .32, .28, .54, .28, e_point, .24, tail_fox)     # fennec
     beast("animal_hedprai", hexc("B9783F"), hexc("8A5529"), .44, .3, .56, .24, e_leaf, .36)                  # deer
     beast("animal_takhon", hexc("EFE6F7"), hexc("BFAFD8"), .4, .32, .56, .26, e_horn, .3)                    # spirit deer
-    undead_env(new, beast, mountain); rachan_env(new, beast, mountain); jamlaeng_env(new, beast, mountain)
+    undead_env(new, beast, mountain); rachan_env(new, beast, mountain); jamlaeng_env(new, beast, mountain); yantra_env(new, beast, mountain)
     ships_env(new)
     # --- shared props
     G, GD = hexc("8FD14A"), hexc("E6C24A")
@@ -2388,6 +2391,7 @@ TRIBES = {
                    WOOD=hexc("6E5138"), WOOD_D=hexc("40301F"), STYLE=UNDEAD),
     "rachan": dict(base, TEAM=hexc("8A5A2B"), TEAM_D=hexc("5E3B1B"), GOLD=hexc("E0B04A"), GOLD_D=hexc("A87A2A"), SKIN=hexc("CE8E55"), HAIR=hexc("231C1E"), STEEL=hexc("B4BEC8"), STEEL_D=hexc("69747F"), STYLE=RACHAN),
     "jamlaeng": dict(base, TEAM=hexc("C8487E"), TEAM_D=hexc("8E2C58"), GOLD=hexc("FFC94A"), GOLD_D=hexc("C98A22"), SKIN=hexc("E8B184"), HAIR=hexc("2A1F2C"), STYLE=JAMLAENG),
+    "yantra": dict(base, TEAM=hexc("16A7A6"), TEAM_D=hexc("0C6C72"), GOLD=hexc("D9A441"), GOLD_D=hexc("95682A"), SKIN=hexc("D89B6A"), HAIR=hexc("1E1A22"), STEEL=hexc("C3D0D6"), STEEL_D=hexc("6C7C86"), STYLE=YANTRA),
 }
 
 
@@ -2452,7 +2456,7 @@ def sheet(path, roots, cols, dx, dy, scale, res, ground, z=.5, az=32, el=28):
 
 def units_for(tr):
     st = TRIBES[tr]["STYLE"]
-    if tr in ("phidip", "rachan", "jamlaeng"): return list(st.items())
+    if tr in ("phidip", "rachan", "jamlaeng", "yantra"): return list(st.items())
     us = [("warrior", warrior), ("archer", archer), ("rider", rider), ("defender", defender), ("swordsman", swordsman),
           ("catapult", st.get("catapult", catapult)), ("knight", knight), ("giant", st.get("giant", giant))]
     return us + ([("spirit", spirit)] if tr == "takhon" else [])
@@ -2462,7 +2466,7 @@ def main():
     args = sys.argv[sys.argv.index("--") + 2:]
     what = args[0]
     show = args[1] if len(args) > 1 else ""          # "", units, city, houses
-    grd = {"hemman": "EEF4F8", "saharin": "F0D48C", "hedprai": "A9BF4A", "takhon": "A79BC9", "phidip": "98A082", "rachan": "C9B765", "jamlaeng": "8CC9A4"}
+    grd = {"hemman": "EEF4F8", "saharin": "F0D48C", "hedprai": "A9BF4A", "takhon": "A79BC9", "phidip": "98A082", "rachan": "C9B765", "jamlaeng": "8CC9A4", "yantra": "A9C4B4"}
     img = lambda n: os.path.join(OUT, "renders", n + "_" + what + ".png")
     clear()
     if what == "env":

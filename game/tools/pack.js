@@ -5,7 +5,7 @@ const srgb = c => Math.round(255 * Math.min(1, c <= .0031308 ? c * 12.92 : 1.055
 const pos = [], col = [], idx = [], head = {};
 let tris = 0;
 
-for (const file of ['kacha', 'hemman', 'saharin', 'hedprai', 'takhon', 'phidip', 'rachan', 'jamlaeng', 'env']) {
+for (const file of ['kacha', 'hemman', 'saharin', 'hedprai', 'takhon', 'phidip', 'rachan', 'jamlaeng', 'yantra', 'env']) {
   const b = fs.readFileSync(new URL((file === 'env' ? '' : 'tribe_') + file + '.glb', dir)), jl = b.readUInt32LE(12);
   const j = JSON.parse(b.toString('utf8', 20, 20 + jl)), bin = b.subarray(20 + jl + 8);
   const read = i => {

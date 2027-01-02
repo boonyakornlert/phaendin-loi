@@ -74,7 +74,16 @@
     "jamlaeng-bswordsman": "A huge vicious crocodile, deep wet growling male voice",
     "jamlaeng-bcatapult": "A giant king cobra, sinister hissing whispery voice",
     "jamlaeng-bknight": "A mighty mythical lion, thunderous roaring male voice",
-    "jamlaeng-bgiant": "The colossal naga king of the deep, extremely deep echoing monstrous voice"
+    "jamlaeng-bgiant": "The colossal naga king of the deep, extremely deep echoing monstrous voice",
+    "yantra-warrior": "A hot-blooded young Thai boxer, energetic cocky male voice, early twenties",
+    "yantra-archer": "A cool mysterious young Thai woman, calm whispery confident voice, early twenties",
+    "yantra-rider": "A cheerful young Thai adventurer, bright playful male voice, late teens",
+    "yantra-defender": "An enchanted straw guardian, deep hollow calm supernatural voice, slow",
+    "yantra-swordsman": "A stoic young Thai swordsman, low cool quiet male voice, mid twenties",
+    "yantra-catapult": "A stylish young Thai woman musician, smooth confident playful voice, mid twenties",
+    "yantra-knight": "A charismatic young Thai captain, strong commanding male voice, late twenties",
+    "yantra-giant": "A powerful elegant young Thai sorceress, cold confident queenly female voice, mid twenties",
+    "yantra-giant2": "A charming handsome young Thai man, smooth low velvety male voice, calm teasing confidence, mid twenties"
   },
   "lines": {
     "phidip/warrior": ["phidip-warrior", ["หิว หิวจังเลย", "สมอง อยู่ไหน", "เดินไม่ไหว แต่ก็จะเดิน", "ใครปลุกข้า", "ได้กลิ่นคนเป็น", "ขาหลุดอีกแล้ว", "แขนข้าหายไปไหน"]],
@@ -307,6 +316,27 @@
     "rachan/win": ["rachan-swordsman", ["ชาวบ้านอย่างเรา ก็ชนะได้"]],
     "jamlaeng/capture": ["jamlaeng-giant", ["บึงบัวผืนใหม่ของข้า", "จงเบ่งบานในนามนาคี"]],
     "jamlaeng/level": ["jamlaeng-giant", ["ดอกบัวบานแล้ว"]],
-    "jamlaeng/win": ["jamlaeng-giant", ["ทุกสายน้ำ เป็นของพวกเรา"]]
+    "jamlaeng/win": ["jamlaeng-giant", ["ทุกสายน้ำ เป็นของพวกเรา"]],
+    "yantra/warrior": ["yantra-warrior", ["หมัดข้า พร้อมเสมอ", "ยังไม่เหนื่อยเลยนะ", "วันนี้ซ้อมกับใครดี"]],
+    "yantra/warrior!": ["yantra-warrior", ["หมัดแรก แค่ทักทาย", "ซ้ำรอยเดิม", "ล้มไปเลย"]],
+    "yantra/archer": ["yantra-archer", ["ยันต์พร้อมแล้ว", "ระวังเท้าเอาไว้ให้ดี", "ฉันมาก่อนเธอหนึ่งก้าว"]],
+    "yantra/archer!": ["yantra-archer", ["ผนึก", "เก้าใบซ้อน", "ติดกับแล้วสินะ"]],
+    "yantra/rider": ["yantra-rider", ["พับเสร็จแล้ว ไปกันเลย", "สิงห์กระดาษ แต่ใจเหล็กนะ", "กระโดดข้ามเขาไหม"]],
+    "yantra/rider!": ["yantra-rider", ["ตะปบเลย", "เร็วกว่าลมอีก", "ตามให้ทันสิ"]],
+    "yantra/defender": ["yantra-defender", ["ข้าเฝ้าอยู่", "ไม่มีใครผ่านไปได้", "เจ็บแทนได้ ข้าไม่มีเลือด"]],
+    "yantra/defender!": ["yantra-defender", ["ถอยไป", "ผนึกไว้"]],
+    "yantra/swordsman": ["yantra-swordsman", ["ข้าให้คำสัตย์ไว้แล้ว", "ดาบนี้ ยังไม่เคยชักสุดฝัก", "ยืนนิ่งๆ แล้วรอ"]],
+    "yantra/swordsman!": ["yantra-swordsman", ["ตามคำสัตย์", "หนึ่งดาบ หนึ่งคำ", "ปลดผนึก"]],
+    "yantra/catapult": ["yantra-catapult", ["อยากฟังเพลงไหนล่ะ", "สายซอข้า สั่นถึงกระดูกนะ", "เงียบก่อน แล้วฟัง"]],
+    "yantra/catapult!": ["yantra-catapult", ["สะท้านไปเลย", "โน้ตนี้ แถมให้", "ถอยไปหน่อยนะ"]],
+    "yantra/knight": ["yantra-knight", ["แผ่นผนึกครบ ออกศึกได้", "ตามสิงห์ของข้ามา", "วันนี้เราจะไม่ถอย"]],
+    "yantra/knight!": ["yantra-knight", ["ฉีกแนวมัน", "สิงห์คำรามแล้ว", "ต่อไปใคร"]],
+    "yantra/giant": ["yantra-giant", ["ชะตาเจ้า อยู่ในมือข้า", "ด้ายทุกเส้น ข้าเป็นคนผูก", "เข้ามาใกล้ๆ สิ"]],
+    "yantra/giant!": ["yantra-giant", ["กางอนาเขต โรงทอชะตา", "ตัดด้ายชีวิต", "ดิ้นไปก็เปล่าประโยชน์"]],
+    "yantra/giant2": ["yantra-giant2", ["มองนานขนาดนี้ ตกหลุมรักข้าแล้วหรือ", "ไม่ต้องกลัว ข้าอยู่ตรงนี้แล้ว", "เสียงระฆังเพราะใช่ไหม"]],
+    "yantra/giant2!": ["yantra-giant2", ["กางอนาเขต ลานร้อยระฆัง", "เบาๆ ก็พอแล้ว", "หลับตา แล้วฟังให้ดี"]],
+    "yantra/capture": ["yantra-knight", ["แขวนผนึกไว้ที่ประตูเมือง", "เมืองนี้ เป็นของสำนักแล้ว"]],
+    "yantra/level": ["yantra-giant", ["สำนักเราแข็งแกร่งขึ้นแล้ว"]],
+    "yantra/win": ["yantra-giant2", ["ชนะแล้ว ยิ้มให้ข้าหน่อยสิ"]]
   }
 }
