@@ -1,5 +1,5 @@
 // Pure game logic: no DOM, no Three.js. State is plain JSON so it can be saved.
-import { TRIBES, unitDef, shipDef, SHIPS, TRAINABLE, TECHS, ACTIONS, REWARDS, DIFF, SOUL_MAX, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, SPLIT, TWIN, POWERS, powerId, rewardsFor, ZONE_TURNS, SEAL_DMG, PULL, isGiant, FIRE_TURNS, FIRE_DMG } from './rules.js';
+import { TRIBES, unitDef, shipDef, SHIPS, TRAINABLE, TECHS, ACTIONS, REWARDS, DIFF, SOUL_MAX, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, SPLIT, TWIN, POWERS, powerId, rewardsFor, ZONE_TURNS, SEAL_DMG, PULL, DUEL, isGiant, FIRE_TURNS, FIRE_DMG } from './rules.js';
 
 export const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 export const at = (S, x, y) => (x < 0 || y < 0 || x >= S.size || y >= S.size ? null : S.tiles[y * S.size + x]);
@@ -22,8 +22,6 @@ export const fireAt = (S, x, y) => (S.fires || []).find(f => f.x === x && f.y ==
 export const sealAt = (S, x, y) => (S.seals || []).find(f => f.x === x && f.y === y);
 /** domains opened by the masters: { u, p, x, y, r, kind, t, hp } */
 export const zoneOf = (S, u) => (S.zones || []).find(z => z.u === u.id);
-/** is this unit caught in someone else's weaving house? */
-export const woven = (S, u) => (S.zones || []).some(z => z.kind === 'weave' && z.p !== u.p && cheb(z, u) <= z.r);
 const sturdy = u => u.type === 'defender' || u.type === 'bdefender';
 export const healing = (S, u) => (ownerOf(S, at(S, u.x, u.y)) === u.p ? 4 : 2) * (has(S, u.p, 'medicine') ? 2 : 1) / (undead(S, u.p) ? 2 : 1);
 const ownerOf = (S, t) => (t.owner < 0 ? -1 : cityOf(S, t.owner).p);
@@ -306,7 +304,7 @@ export function preview(S, a, d, ax = a.x, ay = a.y) {
   const A = def(S, { ...a, x: ax, y: ay }), D = def(S, d), k = spirit(S, a, ax, ay) * (A.skills.has('combo') && a.last === d.id ? 1.5 : 1) * (A.skills.has('oath') && a.mv && ax === a.x && ay === a.y ? 1.4 : 1), atk = A.atk * k, af = atk * a.hp / a.max, df = D.def * d.hp / d.max * defBonus(S, d), tot = af + df;
   const ward = !D.skills.has('ward') && S.units.some(q => q.p === d.p && q !== d && q.type === 'defender' && S.players[q.p].tribe === 'yantra' && !boatOf(S, q) && cheb(q, d) <= 1);
   const dmg = Math.max(A.atk ? 1 : 0, Math.round(af / tot * atk * 4.5 * (ward ? .75 : 1))), kill = dmg >= d.hp;
-  const reach = cheb({ x: ax, y: ay }, d) <= D.range && explored(S, d.p, ax, ay) && !D.skills.has('stiff') && !woven(S, d);
+  const reach = cheb({ x: ax, y: ay }, d) <= D.range && explored(S, d.p, ax, ay) && !D.skills.has('stiff');
   const back = kill || !reach ? 0 : Math.round(df / tot * D.def * 4.5 * (d.type === 'defender' || d.type === 'bdefender' ? .5 : .8));      // striking back is weaker than in the original, for shield bearers most of all (owner, 2026-12-31)
   return { dmg, back, kill, dies: back >= a.hp };
 }
@@ -373,7 +371,7 @@ export function powerOn(S, u) {
   const foe = r => S.units.filter(e => e.p !== u.p && cheb(e, u) <= r && explored(S, u.p, e.x, e.y)), pal = S.units.filter(e => e.p === u.p && cheb(e, u) <= 1);
   if (S.players[u.p].tribe === 'yantra') switch (u.type) {
     case 'archer': { const t = foe(4).length && trapSpot(S, u); return t ? [t] : []; }
-    case 'giant': return zoneOf(S, u) ? [] : foe(PULL).filter(e => !isGiant(e.type) && !isWater(at(S, e.x, e.y)) && !cityAt(S, e.x, e.y)).sort((a, b) => cheb(a, u) - cheb(b, u) || def(S, b).cost - def(S, a).cost || a.id - b.id).slice(0, 3);
+    case 'giant': return foe(PULL).filter(e => !isWater(at(S, e.x, e.y)) && !cityAt(S, e.x, e.y)).sort((a, b) => def(S, b).cost - def(S, a).cost || cheb(a, u) - cheb(b, u) || a.id - b.id);
     case 'giant2': return zoneOf(S, u) ? [] : foe(2);
   }
   switch (u.type) {
@@ -399,6 +397,12 @@ const footing = (S, e, t) => t && !isWater(t) && (t.t !== 'mountain' || has(S, e
 function shove(S, e, t, ev, how) { const from = [e.x, e.y]; e.x = t.x; e.y = t.y; e.fresh = false; ev.push({ e: 'move', u: e.id, path: [from, [t.x, t.y]], how }); moved(S, e, ev); }
 /** hidden paper on the ground goes off under the first enemy to cross it */
 function spring(S, u, path, ev) { for (const [x, y] of path.slice(1)) { const f = sealAt(S, x, y); if (!f || f.p === u.p) continue; S.seals.splice(S.seals.indexOf(f), 1); const n = sturdy(u) ? SEAL_DMG / 2 : SEAL_DMG; u.hp -= n; ev.push({ e: 'seal', x, y, on: false }, { e: 'hurt', u: u.id, dmg: n }); if (u.hp <= 0) { kill(S, u, f.p, ev); return true; } } return false; }
+/** one against one in the Weaver's pocket world. Time stands still for her first two blows; no ground, no walls and no friends count in there */
+function fight(S, u, d, ev) {
+  const blow = (a, b, k) => { const A = base(S, a), B = base(S, b), x = A.atk * a.hp / a.max, y = B.def * b.hp / b.max; return Math.max(1, Math.round(x / (x + y) * A.atk * 4.5 * k * (sturdy(b) ? .5 : 1))); };
+  const hits = [], hp = [u.hp, d.hp]; for (const w of ['u', 'u', 'd', 'u']) { const [a, b] = w === 'u' ? [u, d] : [d, u], n = blow(a, b, w === 'u' ? DUEL : .8); hits.push([w, n]); b.hp -= n; if (b.hp <= 0) break; }
+  ev.push({ e: 'duel', u: u.id, d: d.id, hits, hp }); if (d.hp <= 0) { u.kills++; kill(S, d, u.p, ev); } else if (u.hp <= 0) { d.kills++; kill(S, u, d.p, ev); } else if (!sturdy(d)) { d.haunt = true; ev.push({ e: 'haunt', u: u.id, d: d.id }); }
+}
 /** bells: everyone inside is hurt, the closer the worse */
 function toll(S, z, ev) { ev.push({ e: 'toll', x: z.x, y: z.y, r: z.r }); for (const e of S.units.filter(q => q.p !== z.p && cheb(q, z) <= z.r)) { let n = cheb(e, z) <= 1 ? 4 : 2; if (sturdy(e)) n /= 2; e.hp -= n; ev.push({ e: 'hurt', u: e.id, dmg: n }); if (e.hp <= 0) { const o = S.units.find(q => q.id === z.u); if (o) o.kills++; kill(S, e, z.p, ev); } } }
 /** a domain falls when its master moves, dies or has lost half the health it was opened with */
@@ -619,18 +623,15 @@ function act(S, a) {
       break;
     }
     case 'power': {
-      if (!unitActions(S, u).includes('power')) return ev; const L = powerOn(S, u), hurt = (e, n) => { e.hp -= n; ev.push({ e: 'hurt', u: e.id, dmg: n }); if (e.hp <= 0) { u.kills++; kill(S, e, p, ev); return true; } };
+      if (!unitActions(S, u).includes('power')) return ev; let L = powerOn(S, u); if (powerId(u.type, P.tribe) === 'ygiant') L = [L.find(e => e.id === a.d) || L[0]]; const hurt = (e, n) => { e.hp -= n; ev.push({ e: 'hurt', u: e.id, dmg: n }); if (e.hp <= 0) { u.kills++; kill(S, e, p, ev); return true; } };
       const id = powerId(u.type, P.tribe), W = POWERS[id]; ev.push({ e: 'power', u: u.id, id, on: L.map(e => [e.x, e.y]) }); u.cool = W.cool || 4; u.fresh = false; if (!W.free) u.at = u.mv = false;
       if (P.tribe === 'yantra') {
+        if (W.duel) { fight(S, u, L[0], ev); break; }
         if (!W.zone) { (S.seals ||= []).push({ x: L[0].x, y: L[0].y, p }); ev.push({ e: 'seal', x: L[0].x, y: L[0].y, on: true }); break; }
-        const z = { u: u.id, p, x: u.x, y: u.y, r: W.zone, kind: id === 'ygiant' ? 'weave' : 'bell', t: ZONE_TURNS, hp: u.hp }; S.zones ||= [];
+        const z = { u: u.id, p, x: u.x, y: u.y, r: W.zone, kind: 'bell', t: ZONE_TURNS, hp: u.hp }; S.zones ||= [];
         for (const q of S.zones.filter(q => q.p !== p && cheb(q, z) <= q.r + z.r)) { const o = S.units.find(w => w.id === q.u); if (o && o.hp > u.hp) z.t = 0; else q.t = 0; }      // two domains meet: the healthier master keeps hers
-        S.zones.push(z); ev.push({ e: 'zone', on: true, x: z.x, y: z.y, r: z.r, kind: z.kind }); if (!z.t) { ev.push({ e: 'text', x: z.x, y: z.y, text: 'อนาเขตแพ้!' }); break; }
-        if (z.kind === 'bell') toll(S, z, ev);
-        else for (const e of L) {
-          if (cheb(e, u) > 1) { const t = [...around(S, u.x, u.y)].filter(t => footing(S, e, t)).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y) || a.y - b.y || a.x - b.x)[0]; if (!t) continue; shove(S, e, t, ev, 'pull'); }
-          if (!sturdy(e)) { e.haunt = true; ev.push({ e: 'haunt', u: u.id, d: e.id }); }
-        }
+        S.zones.push(z); ev.push({ e: 'zone', on: true, x: z.x, y: z.y, r: z.r, kind: z.kind, u: u.id, who: L.map(e => e.id) }); if (!z.t) { ev.push({ e: 'text', x: z.x, y: z.y, text: 'อนาเขตแพ้!' }); break; }
+        toll(S, z, ev);
         break;
       }
       for (const e of L) {

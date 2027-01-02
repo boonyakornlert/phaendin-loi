@@ -1,6 +1,6 @@
 import './style.css';
 import { TRIBES, TRIBE_IDS, SHIPS, TECHS, REWARDS, DIFF, MAP_SIZE, ACTIONS, unitDef, SUMMON_COST, HAUNT_COST, SPIRIT_LIFE, TWIN, POWERS, powerId, rewardsFor } from './rules.js';
-import { newGame, apply, at, unitAt, cityAt, cityOf, moves, targets, preview, tileActions, trainables, unitActions, hauntTargets, techCost, techOpen, has, def, income, score, explored, tileOwner, cityIncome, capacity, supported, graveAt, fireAt, healing, otherHalf, boatOf, base, shipOptions, isWater, citiesOf, unitsOf } from './engine.js';
+import { newGame, apply, at, unitAt, cityAt, cityOf, moves, targets, preview, tileActions, trainables, unitActions, powerOn, hauntTargets, techCost, techOpen, has, def, income, score, explored, tileOwner, cityIncome, capacity, supported, graveAt, fireAt, healing, otherHalf, boatOf, base, shipOptions, isWater, citiesOf, unitsOf } from './engine.js';
 import { aiStep } from './ai.js';
 import { tourStep, keyOf, goalsOf } from './tour.js';
 import { navyStep, navyKeys, navyGoals, atSea } from './navy.js';
@@ -65,7 +65,7 @@ const load = () => { try { const d = JSON.parse(localStorage.getItem(SAVE)); ret
 view.ontap = t => {
   unlock(); if (!t || !S || $('.sheet.on')) return; if (!myTurn()) return;
   const u = unitAt(S, t.x, t.y), cur = sel?.u && S.units.find(q => q.id === sel.u), seen = explored(S, me, t.x, t.y);
-  if (aim && cur) { const e = u && hauntTargets(S, cur).includes(u) ? u : null; aim = null; if (e) return act({ k: 'haunt', u: cur.id, d: e.id }); return paint(); }
+  if (aim && cur) { const e = u && (aim === 'duel' ? powerOn(S, cur) : hauntTargets(S, cur)).includes(u) ? u : null, k = aim === 'duel' ? 'power' : 'haunt'; aim = null; if (e) return act({ k, u: cur.id, d: e.id }); return paint(); }
   if (cur && cur.p === me) {
     if (u && u.p !== me && targets(S, cur).includes(u)) return act({ k: 'attack', u: cur.id, d: u.id });
     if (!u && moves(S, cur).has(t.y * S.size + t.x)) return act({ k: 'move', u: cur.id, x: t.x, y: t.y });
@@ -88,7 +88,7 @@ function paintMarks() {
   if (!sel || !S || busy) return view.mark();
   const u = sel.u && S.units.find(q => q.id === sel.u), o = { sel };
   if (u && u.p === me) {
-    if (aim) o.tiles = hauntTargets(S, u).map(e => ({ x: e.x, y: e.y }));
+    if (aim) o.tiles = (aim === 'duel' ? powerOn(S, u) : hauntTargets(S, u)).map(e => ({ x: e.x, y: e.y }));
     else {
       o.moves = [...moves(S, u).keys()].map(k => [k % S.size, Math.floor(k / S.size)]);
       o.attacks = targets(S, u).map(e => { const r = preview(S, u, e); return { x: e.x, y: e.y, html: `<b>${r.kill ? svg('skull') : '−' + r.dmg}</b>${r.back ? `<s class="${r.dies ? 'bad' : ''}">${r.dies ? svg('skull') : '−' + r.back}</s>` : ''}` }; });
@@ -137,8 +137,8 @@ function panel() {
         if (a === 'shift') acts += btn('u:shift', icon('unit', tr, TWIN[u.type]), 'แปลงร่าง', 'เป็น' + unitDef(TWIN[u.type], tr).name, 'hot');
         if (a === 'disband') acts += btn('u:disband', icon('unit', tr, u.type), 'ปลดประจำการ', `คืน ${svg('star')}${Math.floor(d.cost / 2)}`);
       }
-      if (aim) note = 'เลือกศัตรูที่จะหลอกหลอน'; else if (u.haunt) note = 'ถูกหลอกหลอน ขยับไม่ได้ในตานี้'; else if (!u.mv && !u.at) note = 'เดินแล้วในตานี้'; else if ((t.village || c && c.p !== me) && !u.fresh) note = 'อยู่ตรงนี้จนถึงตาหน้าเพื่อยึด';
-      const W = POWERS[powerId(u.type, tr)], Z = (S.zones || []).find(z => z.u === u.id); if (Z) note = `อนาเขตเปิดอยู่อีก ${Z.t} ตา อย่าเดิน ไม่งั้นอนาเขตแตก`; else if (W && !unitActions(S, u).includes('power')) note = `สกิล “${W.name}”: ${W.desc}${u.cool ? ` (พักอีก ${u.cool - 1 || 1} ตา)` : !u.at ? ' (ใช้ได้ก่อนตี)' : ' (ยังไม่มีเป้าหมายในระยะ)'}`; else if (u.shift && !note) note = 'แปลงร่างแล้วในตานี้'; if (u.guard) note = 'กระดองคุ้มภัย ป้องกัน +50% ถึงตาหน้า'; if (tr === 'rachan' && u.hp <= u.max / 2 && !note) note = 'กำลังฮึดสู้ ตีแรงขึ้น 50%'; if (u.sick) note = (S.players[u.sick - 1]?.tribe === 'phidip' ? 'ติดเชื้อ' : 'โดนพิษงู') + ' เสียเลือด 1 ทุกตา กดพักฟื้นเพื่อรักษา'; else if (graveAt(S, u.x, u.y) && graveAt(S, u.x, u.y).p !== me) note = 'ยืนทับหลุมศพไว้จนถึงตาของเผ่าผีดิบ ผีตัวนี้จะลุกไม่ได้'; else if (u.type === 'head' && !otherHalf(S, u)) note = 'ร่างถูกทำลายแล้ว หัวจะเสียเลือด 2 ทุกตา'; else if (u.type === 'head') note = 'พาหัวกลับไปชิดร่างแล้วกดต่อหัวได้'; else if (u.risen) note = 'ลุกจากหลุมมาแล้ว ตายอีกครั้งจะไม่กลับมา';
+      if (aim) note = aim === 'duel' ? 'แตะศัตรูที่จะดึงไปดวล 1 ต่อ 1' : 'เลือกศัตรูที่จะหลอกหลอน'; else if (u.haunt) note = 'ถูกหลอกหลอน ขยับไม่ได้ในตานี้'; else if (!u.mv && !u.at) note = 'เดินแล้วในตานี้'; else if ((t.village || c && c.p !== me) && !u.fresh) note = 'อยู่ตรงนี้จนถึงตาหน้าเพื่อยึด';
+      const W = POWERS[powerId(u.type, tr)], Z = (S.zones || []).find(z => z.u === u.id); if (aim) ; else if (Z) note = `อนาเขตเปิดอยู่อีก ${Z.t} ตา อย่าเดิน ไม่งั้นอนาเขตแตก`; else if (W && !unitActions(S, u).includes('power')) note = `สกิล “${W.name}”: ${W.desc}${u.cool ? ` (พักอีก ${u.cool - 1 || 1} ตา)` : !u.at ? ' (ใช้ได้ก่อนตี)' : ' (ยังไม่มีเป้าหมายในระยะ)'}`; else if (u.shift && !note) note = 'แปลงร่างแล้วในตานี้'; if (u.guard) note = 'กระดองคุ้มภัย ป้องกัน +50% ถึงตาหน้า'; if (tr === 'rachan' && u.hp <= u.max / 2 && !note) note = 'กำลังฮึดสู้ ตีแรงขึ้น 50%'; if (u.sick) note = (S.players[u.sick - 1]?.tribe === 'phidip' ? 'ติดเชื้อ' : 'โดนพิษงู') + ' เสียเลือด 1 ทุกตา กดพักฟื้นเพื่อรักษา'; else if (graveAt(S, u.x, u.y) && graveAt(S, u.x, u.y).p !== me) note = 'ยืนทับหลุมศพไว้จนถึงตาของเผ่าผีดิบ ผีตัวนี้จะลุกไม่ได้'; else if (u.type === 'head' && !otherHalf(S, u)) note = 'ร่างถูกทำลายแล้ว หัวจะเสียเลือด 2 ทุกตา'; else if (u.type === 'head') note = 'พาหัวกลับไปชิดร่างแล้วกดต่อหัวได้'; else if (u.risen) note = 'ลุกจากหลุมมาแล้ว ตายอีกครั้งจะไม่กลับมา';
       if (bt === 'raft') note = shipOptions(S, u).length ? 'อยู่ในน่านน้ำของเรา ต่อเป็นเรือรบได้ (ใช้ 1 ตา)' : tileOwner(S, t) === me ? 'วิจัย “ใบเรือ” หรือ “เรือเกราะ” เพื่อต่อเป็นเรือรบ' : 'แพสู้ไม่ได้ ถ้าจะต่อเรือรบให้กลับเข้าเขตของเรา';
       else if (bt === 'bomber' && u.at && u.mv) note = 'ยิงได้ตอนนี้ แต่ถ้าแล่นก่อนจะยิงไม่ได้ในตานี้';
       { const f = fireAt(S, u.x, u.y); if (f && f.p !== me) note = 'ยืนอยู่บนไฟวิญญาณ จะเสียเลือด 2 ตอนเริ่มตาหน้า รีบเดินออก'; }
@@ -163,7 +163,7 @@ function panel() {
 const p$ = c => P().stars >= c;
 $('#panel').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled || !myTurn()) return; const [k, v] = b.dataset.do.split(':'); unlock();
-  if (k === 'u') { if (v === 'haunt') { aim = aim ? null : 'haunt'; sfx('tap'); return paint(); } return act({ k: v, u: sel.u }); }
+  if (k === 'u') { if (v === 'haunt') { aim = aim ? null : 'haunt'; sfx('tap'); return paint(); } if (v === 'power') { const u = S.units.find(q => q.id === sel.u); if (POWERS[powerId(u.type, P().tribe)].duel) { aim = aim ? null : 'duel'; sfx('tap'); return paint(); } } return act({ k: v, u: sel.u }); }
   if (k === 'b') return act({ k: 'ship', u: sel.u, id: v });
   if (k === 't') return act({ k: 'train', city: cityAt(S, sel.x, sel.y).id, type: v });
   if (k === 'g') return act({ k: 'tile', x: sel.x, y: sel.y, id: v });

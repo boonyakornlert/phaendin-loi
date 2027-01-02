@@ -64,9 +64,11 @@ function unitStep(S, u, ctx) {
     tryFrom(u.x, u.y, true);
     if (!held && D.skills.has('dash') && ctx.enemies.some(e => cheb(e, u) <= D.mv * 2 + D.range)) for (const k of mv.keys()) tryFrom(k % n, Math.floor(k / n), false);
   }
-  if (acts.includes('power')) {
+  if (acts.includes('power') && powerId(u.type, P.tribe) === 'ygiant') {      // take the dearest enemy she can finish
+    const val = e => (base(S, e).cost + 3) * Math.min(1, 15 / e.hp) + (e.hp <= 12 ? 2 : 0), e = powerOn(S, u).sort((a, b) => val(b) - val(a) || a.id - b.id)[0]; if (u.hp > 10 && val(e) > Math.max(4.5, bs)) return { k: 'power', u: u.id, d: e.id };
+  } else if (acts.includes('power')) {
     const L = powerOn(S, u), worth = { bwarrior: () => 0, barcher: e => Math.min(4, e.max - e.hp) * .55 + (e.sick ? .8 : 0), brider: e => (ctx.enemies.some(q => cheb(q, e) <= 4) ? 1.6 : .7), bdefender: e => (ctx.enemies.some(q => cheb(q, e) <= 2) ? 1.5 : .4), bswordsman: e => (e.hp <= 6 ? 4 + def(S, e).cost : 3.4 + def(S, e).cost * .5), bcatapult: e => (e.hp <= 1 ? 3 : e.sick ? .4 : 1.9), bknight: e => 1.5 + def(S, e).cost * .22, bgiant: e => (e.hp <= 4 ? 3 + def(S, e).cost : 2.6),
-      yarcher: () => (ctx.enemies.some(e => cheb(e, u) <= 3) ? 1.9 : 1), ygiant: e => 1.4 + def(S, e).cost * .35, ygiant2: e => (cheb(e, u) <= 1 ? 4 : 2) * .7 + (e.hp <= 2 ? 3 : 0) }[powerId(u.type, P.tribe)];
+      yarcher: () => (ctx.enemies.some(e => cheb(e, u) <= 3) ? 1.9 : 1), ygiant2: e => (cheb(e, u) <= 1 ? 4 : 2) * .7 + (e.hp <= 2 ? 3 : 0) }[powerId(u.type, P.tribe)];
     if (L.reduce((a, e) => a + worth(e), 0) > Math.max(P.tribe === 'yantra' && isGiant(u.type) ? 2.6 : 1.8, bs)) return { k: 'power', u: u.id };
   }
   if (P.tribe === 'takhon' && u.at) {

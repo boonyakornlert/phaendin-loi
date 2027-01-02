@@ -74,13 +74,13 @@ export const TRIBES = {
     ],
   },
   yantra: {
-    name: 'เก้ายันต์', title: 'สำนักเก้ายันต์', color: '#16a7a6', ground: '#a9c4b4', tech: null, special: true, stars: 9,
+    name: 'เก้ายันต์', title: 'สำนักเก้ายันต์', color: '#16a7a6', ground: '#a9c4b4', tech: null, special: true, stars: 7,
     desc: 'สำนักอาคมกลางหมอก ศิษย์หนุ่มสาวสู้ด้วยยันต์ คำสัตย์ และสิงห์กระดาษ เจ้าสำนักทั้งสองกางอนาเขตของตัวเองได้',
     rate: { fruit: 1.3, animal: 1.2, crop: 1.2 }, cities: ['เก้ายันต์', 'หอระฆัง', 'ม่านหยก', 'กี่ทอง', 'ประตูจันทร์', 'ธารหมึก', 'ผาผนึก', 'สนหมอก', 'ลานสัตย์', 'เงากระดาษ'],
     skills: [
-      ['อนาเขต: โรงทอชะตา', 'นางพญาทอชะตากางด้ายในระยะ 1 ช่อง ลากศัตรูไกลถึง 3 ช่องเข้ามาสูงสุด 3 ตัว ตัวที่โดนลากขยับไม่ได้ในตาถัดไป ศัตรูข้างในสวนกลับไม่ได้'],
-      ['อนาเขต: ลานร้อยระฆัง', 'คุณชายระฆังจันทร์กางลานกว้าง 2 ช่องรอบตัว ระฆังลั่นทันทีและทุกต้นตา ศัตรูข้างในเจ็บทุกตัว ยิ่งใกล้ยิ่งเจ็บ'],
-      ['กติกาอนาเขต', 'อยู่ได้ 2 ตา แล้วพัก 5 ตา แตกทันทีถ้าเจ้าของเดิน ตาย หรือเลือดเหลือไม่ถึงครึ่งของตอนกาง ถ้าซ้อนกับอนาเขตศัตรู ฝ่ายที่เลือดน้อยกว่าแตก พลโล่ทุกเผ่าเจ็บครึ่งเดียว'],
+      ['มิติ: ห้วงทอชะตา', 'นางพญาทอชะตาดึงศัตรู 1 ตัวในระยะ 3 ช่องไปดวลกันในอีกมิติ 1 ต่อ 1 ข้างในเวลาหยุด เธอตีฟรี 2 ครั้ง แล้วศัตรูตีกลับ 1 ครั้ง ก่อนเธอปิดท้ายอีก 1 ครั้ง ถ้าศัตรูรอดกลับมาจะขยับไม่ได้ในตาถัดไป ใช้แล้วพัก 5 ตา ดึงคนในเมืองไม่ได้'],
+      ['อนาเขต: ลานร้อยระฆัง', 'คุณชายระฆังจันทร์กางลานกว้าง 2 ช่องรอบตัว วาร์ปทุกคนไปลานจันทร์กลางฟ้า ระฆังลั่นทันทีและทุกต้นตา ศัตรูข้างในเจ็บทุกตัว ยิ่งใกล้ยิ่งเจ็บ'],
+      ['กติกาลานร้อยระฆัง', 'อยู่ได้ 2 ตา แล้วพัก 5 ตา แตกทันทีถ้าเจ้าของเดิน ตาย หรือเลือดเหลือไม่ถึงครึ่งของตอนกาง ถ้าซ้อนกับอนาเขตศัตรู ฝ่ายที่เลือดน้อยกว่าแตก พลโล่ทุกเผ่าเจ็บครึ่งเดียว'],
       ['หมัดซ้ำรอย', 'นักมวยคาดเชือกตีตัวเดิมซ้ำ แรงขึ้น 50%'],
       ['วางยันต์', 'มือปายันต์วางยันต์บนพื้นข้างตัว ศัตรูที่เดินผ่านเจ็บ 4'],
       ['คำสัตย์', 'มือสัตย์ที่ยังไม่เดินในตานี้ ตีแรงขึ้น 40%'],
@@ -118,11 +118,11 @@ export const POWERS = {
   bswordsman: { name: 'ม้วนมรณะ', desc: 'ศัตรูที่อ่อนสุดข้างตัวเจ็บ 6 และขยับไม่ได้' }, bcatapult: { name: 'ม่านพิษ', desc: 'ศัตรูทุกตัวในระยะ 2 ช่องเจ็บ 1 และโดนพิษ' },
   bknight: { name: 'คำรามสยบ', desc: 'ศัตรูรอบตัวขยับไม่ได้ในตาถัดไป ป้องกันเหลือครึ่ง' }, bgiant: { name: 'คลื่นนาคา', desc: 'ศัตรูทุกตัวในระยะ 2 ช่องเจ็บ 4' },
   yarcher: { name: 'วางยันต์', desc: 'วางกับดักข้างตัว ศัตรูเดินผ่านเจ็บ 4', cool: 2 },
-  ygiant: { name: 'โรงทอชะตา', desc: 'กางอนาเขต ลากศัตรูไกล 3 ช่องเข้ามา ขยับและสวนกลับไม่ได้', zone: 1, cool: 6 }, ygiant2: { name: 'ลานร้อยระฆัง', desc: 'กางอนาเขตกว้าง 2 ช่อง ศัตรูข้างในเจ็บทุกตา', zone: 2, cool: 6 },
+  ygiant: { name: 'ห้วงทอชะตา', desc: 'ดึงศัตรู 1 ตัวไปดวลในอีกมิติ เวลาหยุด ตีฟรี 2 ครั้ง', duel: true, cool: 6 }, ygiant2: { name: 'ลานร้อยระฆัง', desc: 'กางอนาเขตกว้าง 2 ช่อง ศัตรูข้างในเจ็บทุกตา', zone: 2, cool: 6 },
 };
 /** which active skill this body has, if any */
 export const powerId = (type, tribe) => (tribe === 'yantra' ? (POWERS['y' + type] ? 'y' + type : null) : tribe === 'jamlaeng' && POWERS[type] ? type : null);
-export const ZONE_TURNS = 2, SEAL_DMG = 4, PULL = 3;
+export const ZONE_TURNS = 2, SEAL_DMG = 4, PULL = 3, DUEL = 1;      // DUEL scales the Weaver's blows in her own world
 export const isGiant = t => t === 'giant' || t === 'bgiant' || t === 'giant2';
 /** the krasue and the two halves she comes apart into */
 export const SPLIT = 'catapult';
@@ -167,7 +167,7 @@ const SPECIAL = {
     rider: { name: 'ผู้ขี่สิงห์กระดาษ', skills: new Set(['dash', 'escape', 'fly', 'fortify']), desc: 'สิงห์พับกระโดดข้ามป่าเขา ตีแล้วเดินหนีได้' }, defender: { name: 'หุ่นพยนต์', skills: new Set(['fortify', 'ward']), desc: 'หุ่นฟางเฝ้าสำนัก เพื่อนที่ยืนติดกันเจ็บน้อยลง 25%' },
     swordsman: { name: 'มือสัตย์', skills: new Set(['dash', 'oath']), desc: 'ถ้ายังไม่เดินในตานี้ ตีแรงขึ้น 40%' }, catapult: { name: 'มือซอสะท้าน', skills: new Set(['stiff', 'push']), desc: 'คลื่นเสียงไกล 3 ช่อง ดันศัตรูถอยไป 1 ช่อง' },
     knight: { name: 'ขุนสิงห์ผนึก', desc: 'สิงห์กระดาษเกราะทองเหลือง ฆ่าแล้วตีต่อได้ไม่จำกัด' },
-    giant: { name: 'นางพญาทอชะตา', hp: 35, atk: 3.5, def: 3, mv: 1, range: 2, skills: new Set(['super']), desc: 'ด้ายคมไกล 2 ช่อง กางอนาเขตลากศัตรูเข้ามาได้' },
+    giant: { name: 'นางพญาทอชะตา', hp: 35, atk: 3.5, def: 3, mv: 1, range: 2, skills: new Set(['super']), desc: 'ด้ายคมไกล 2 ช่อง ดึงศัตรูไปดวล 1 ต่อ 1 ในอีกมิติได้' },
     giant2: { name: 'คุณชายระฆังจันทร์', hp: 40, atk: 4, def: 3.5, mv: 1, range: 1, skills: new Set(['super']), desc: 'ยกสองนิ้วแล้วระฆังทั้งฟ้าก็ลั่น กางอนาเขตโจมตีทั้งพื้นที่ได้' },
   },
   kacha: { rider: { name: 'ควาญช้าง' }, knight: { name: 'ขุนช้างศึก' }, giant: { name: 'ยักษ์ทวารบาล' } },
@@ -254,7 +254,7 @@ export const REWARDS = {
 // stars per turn on top of what a human capital earns. Hard and crazy follow the original; easy and normal were made gentler
 // for the owner, 2026-12-31. slip: how often a bot unit lets a chance to attack go by
 /** the gifts a city offers; the Nine Seals school chooses between its two masters */
-export const rewardsFor = (level, tribe) => { const r = REWARDS[Math.min(5, level)]; return tribe === 'yantra' && level >= 5 ? [['giant', 'นางพญาทอชะตา', 'อนาเขตลากศัตรูเข้ามาแล้วตรึงไว้'], ['giant2', 'คุณชายระฆังจันทร์', 'อนาเขตโจมตีทั้งพื้นที่ทุกตา'], r[0]] : r; };
+export const rewardsFor = (level, tribe) => { const r = REWARDS[Math.min(5, level)]; return tribe === 'yantra' && level >= 5 ? [['giant', 'นางพญาทอชะตา', 'ดึงศัตรูไปดวล 1 ต่อ 1 ในมิติที่เวลาหยุด'], ['giant2', 'คุณชายระฆังจันทร์', 'วาร์ปศัตรูทั้งกลุ่ม แล้วโจมตีทั้งพื้นที่ทุกตา'], r[0]] : r; };
 export const DIFF = { easy: { name: 'ง่าย', bonus: -2, slip: .45 }, normal: { name: 'ปกติ', bonus: -1, slip: .15 }, hard: { name: 'ยาก', bonus: 1 }, crazy: { name: 'โหด', bonus: 3 } };
 export const MAP_SIZE = { 1: 11, 2: 14, 3: 16, 4: 18 };      // by number of opponents
 export const SOUL_MAX = 12, SUMMON_COST = 3, HAUNT_COST = 2, SPIRIT_LIFE = 4, FIRE_TURNS = 2, FIRE_DMG = 2;

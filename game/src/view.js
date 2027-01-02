@@ -6,6 +6,7 @@ import { at, isWater, boatOf, explored, cityAt, graveAt, fireAt, around, tileOwn
 import { sfx, say, setPlace } from './audio.js';
 import { Ground, borders, seams } from './map.js';
 import { Clouds, puffGeo } from './clouds.js';
+import { duel, toll } from './realm.js';
 
 export const T = 2.2;
 const V3 = THREE.Vector3, lin = Float32Array.from({ length: 256 }, (_, i) => (i / 255 <= .04045 ? i / 255 / 12.92 : ((i / 255 + .055) / 1.055) ** 2.4));
@@ -20,23 +21,21 @@ const ghostly = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading:
 /** soft light lying on the ground */
 const glowMat = ok => memo('gm' + ok, () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 62); g.addColorStop(0, ok ? 'rgba(255,240,130,.8)' : 'rgba(255,255,255,.3)'); g.addColorStop(.75, ok ? 'rgba(255,190,30,.42)' : 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,190,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
   for (const [w, s] of ok ? [[15, 'rgba(190,90,0,.55)'], [9, '#ffc21f'], [4, '#fffbe0']] : [[5, 'rgba(255,255,255,.5)']]) { x.lineWidth = w; x.strokeStyle = s; x.beginPath(); x.roundRect(17, 17, 94, 94, 16); x.stroke(); } const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: m, transparent: true, depthWrite: false, toneMapped: false }); });
-/** the floor of a domain: original seal geometry, woven for the Weaver, ringed for the Bell Warden */
-const zoneMat = kind => memo('zm' + kind, () => {
-  const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const x = c.getContext('2d'), h = n / 2, W = kind === 'weave'; x.translate(h, h);
-  const g = x.createRadialGradient(0, 0, 20, 0, 0, h); g.addColorStop(0, W ? 'rgba(12,60,74,.86)' : 'rgba(28,46,82,.72)'); g.addColorStop(1, W ? 'rgba(8,34,52,.8)' : 'rgba(20,30,62,.6)'); x.fillStyle = g; x.beginPath(); x.roundRect(-h + 6, -h + 6, n - 12, n - 12, 40); x.fill();
-  x.lineCap = 'round'; const line = (w, s) => { x.lineWidth = w; x.strokeStyle = s; x.stroke(); };
-  if (W) { for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, b = a + 2.3; x.beginPath(); x.moveTo(Math.cos(a) * h * .92, Math.sin(a) * h * .92); x.lineTo(Math.cos(b) * h * .92, Math.sin(b) * h * .92); line(3, 'rgba(120,255,236,.55)'); } x.beginPath(); x.roundRect(-h + 14, -h + 14, n - 28, n - 28, 34); line(12, '#22c7c0'); line(4, '#d8fff8'); }
-  else { for (const r of [.24, .48, .72, .93]) { x.beginPath(); x.arc(0, 0, h * r, 0, 7); line(11, 'rgba(240,176,58,.9)'); line(3, '#fff0c0'); } for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; x.beginPath(); x.moveTo(Math.cos(a) * h * .5, Math.sin(a) * h * .5); x.lineTo(Math.cos(a) * h * .7, Math.sin(a) * h * .7); line(6, 'rgba(244,207,122,.8)'); } }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
+/** the floor of a domain: the ground is gone and the night shows through, with the rings of the bells laid over it */
+const zoneMat = () => memo('zm', () => {
+  const c = document.createElement('canvas'), n = 1024; c.width = c.height = n; const x = c.getContext('2d'), h = n / 2; x.translate(h, h); x.beginPath(); x.roundRect(-h + 10, -h + 10, n - 20, n - 20, 60); x.clip();
+  const g = x.createRadialGradient(0, 0, 30, 0, 0, h * 1.2); g.addColorStop(0, '#1b2047'); g.addColorStop(.5, '#0a0c1e'); g.addColorStop(1, '#020308'); x.fillStyle = g; x.fillRect(-h, -h, n, n);
+  x.lineCap = 'round'; for (let i = 0; i < 260; i++) { const k = hash(i, 3), q = hash(i, 7) + hash(i, 8) - 1, a = k * 6.283, d = h * (.6 + q * .34); x.strokeStyle = i % 3 ? '#dfe4ff' : '#ffdf9a'; x.globalAlpha = .1 * (1 - Math.abs(q)); x.lineWidth = 3 + hash(i, 9) * 16; x.beginPath(); x.ellipse(0, 0, d, d * .72, .7, a, a + .3); x.stroke(); }
+  x.globalAlpha = 1; for (let i = 0; i < 420; i++) { const a = hash(i, 1) * n - h, b = hash(i, 2) * n - h, s = 1 + hash(i, 4) ** 5 * 7; x.fillStyle = i % 5 ? '#ffffff' : '#ffe2a0'; x.beginPath(); x.moveTo(a, b - s * 1.6); x.lineTo(a + s * .5, b); x.lineTo(a, b + s * 1.6); x.lineTo(a - s * .5, b); x.fill(); x.beginPath(); x.moveTo(a - s * 1.6, b); x.lineTo(a, b + s * .5); x.lineTo(a + s * 1.6, b); x.lineTo(a, b - s * .5); x.fill(); }
+  const line = (w, s) => { x.lineWidth = w; x.strokeStyle = s; x.stroke(); }; for (const r of [.2, .55, .93]) { x.beginPath(); x.arc(0, 0, h * r, 0, 7); line(18, 'rgba(255,190,70,.3)'); line(5, '#ffe3a1'); } for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; x.beginPath(); x.moveTo(Math.cos(a) * h * .88, Math.sin(a) * h * .88); x.lineTo(Math.cos(a) * h * (i % 2 ? .84 : .78), Math.sin(a) * h * (i % 2 ? .84 : .78)); line(5, '#ffe3a1'); }
+  x.beginPath(); x.roundRect(-h + 18, -h + 18, n - 36, n - 36, 52); line(14, '#d9a441'); line(5, '#fff3cf');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
 });
 const glowing = (c, o = 1) => memo('gw' + c + o, () => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o === 1, toneMapped: false }));
 /** floor, and the thing that hangs above it: a dome of threads, or rings of floating bells */
 function zoneGroup(z) {
-  const g = new THREE.Group(), w = (z.r * 2 + 1) * T, f = new THREE.Mesh(memo('zp', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), zoneMat(z.kind)), air = new THREE.Group(); f.scale.set(w, 1, w); f.position.y = .09; f.renderOrder = 2; g.add(f, air); g.userData.air = air;
-  if (z.kind === 'weave') {
-    const R = w * .56, thread = memo('zt', () => new THREE.CylinderGeometry(.022, .022, 1, 4)), p = (a, b) => new V3(Math.cos(a) * Math.sin(b) * R, Math.cos(b) * R * .8, Math.sin(a) * Math.sin(b) * R), put = (a, b, m) => { const q = new THREE.Mesh(thread, m); q.position.copy(a).add(b).multiplyScalar(.5); q.scale.y = a.distanceTo(b); q.quaternion.setFromUnitVectors(new V3(0, 1, 0), b.clone().sub(a).normalize()); air.add(q); };
-    for (let i = 0; i < 12; i++) for (const s of [1, -1]) for (let k = 0; k < 4; k++) put(p(i / 12 * 6.283 + s * k * .2, .12 + k * .36), p(i / 12 * 6.283 + s * (k + 1) * .2, .12 + (k + 1) * .36), glowing(s > 0 ? '#a8fff3' : '#22c7c0', .8));
-  } else {
+  const g = new THREE.Group(), w = (z.r * 2 + 1) * T, f = new THREE.Mesh(memo('zp', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), zoneMat()), air = new THREE.Group(); f.scale.set(w, 1, w); f.position.y = .09; f.renderOrder = 2; g.add(f, air); g.userData.air = air;
+  {
     const bell = memo('zb', () => new THREE.LatheGeometry([[0, .5], [.1, .48], [.17, .36], [.2, .16], [.28, 0], [.24, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 8)), m = memo('zbm', () => new THREE.MeshLambertMaterial({ color: 0xe0a83e, emissive: 0x4a3008, flatShading: true, side: THREE.DoubleSide })), n = 9;
     for (const [r, y, k, s] of [[w * .47, 1.7, n, 1.25], [w * .28, 2.7, 6, .95]]) for (let i = 0; i < k; i++) { const a = i / k * 6.283, b = new THREE.Mesh(bell, m); b.position.set(Math.cos(a) * r, y, Math.sin(a) * r); b.scale.setScalar(s); b.userData.a = a; air.add(b); }
   }
@@ -144,6 +143,8 @@ const tmp = new THREE.Object3D(), color = new THREE.Color(), hash = (x, y) => { 
 const PACE = 1.15;         // below 1 slows every animation; .78 felt slow to the owner once turns grew long
 const a1 = b => b.userData[3] * 9;
 const ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+const KIT = { unit: (a, b) => unitGroup(a, b), mat };
 
 export class View {
   constructor(canvas, labels) {
@@ -483,11 +484,17 @@ export class View {
           n.g.position.set(to.x, to.y, to.z); n.body.rotation.y = .62; n.act = 0; this.settle(n, .85); await this.tween(120, () => {}); break;
         }
         case 'seal': if (this.sees(e.x, e.y)) { this.sync(); const X = e.x * T, Y = e.y * T; sfx(e.on ? 'tech' : 'hit', e.on ? undefined : { dmg: 9, heavy: 1 }); this.smoke(X, .5, Y, e.on ? 6 : 16, e.on ? .5 : 1.1, e.on ? '#f7f1e1' : '#a8fff3'); if (!e.on) { this.burst(e.x, e.y, '#22c7c0', 16, .7); this.float(e.x, e.y, 'ยันต์ระเบิด!', 'dmg'); this.shake = .2; } await this.tween(200, () => {}); } break;
+        case 'duel': {         // both of them leave the board; the fight happens somewhere else entirely
+          const d = this.units.get(e.d); if (!o || !d || !(o.g.visible || d.g.visible)) break; const L = [[o, e.u], [d, e.d]].map(([q, id]) => this.cast(q, S.units.find(w => w.id === id)));
+          for (const q of [o, d]) { q.act = 1; this.smoke(q.g.position.x, .7, q.g.position.z, 14, 1, '#a8fff3'); } sfx('spell'); await Promise.all([o, d].map(q => { const y = q.g.position.y, r = q.body.rotation.y, s = q.g.scale.x; return this.tween(340, k => { q.g.position.y = y + k * k * 4; q.body.rotation.y = r + k * k * 9; q.g.scale.set(s * (1 - k * .8), s * (1 + k), s * (1 - k * .8)); if (k >= 1) { q.g.position.y = y; q.body.rotation.y = r; q.g.scale.setScalar(s); } }); }));
+          o.g.visible = d.g.visible = false; await duel(this, KIT, L[0], L[1], e); for (const q of [o, d]) { const w = S.units.find(z => z.id === q.id), p = q.g.position; q.g.visible = true; q.act = 0; this.smoke(p.x, .7, p.z, 14, 1, '#a8fff3'); if (w) { this.dress(w, q); this.settle(q, .7); } } sfx('drop'); await this.tween(160, () => {}); break;
+        }
         case 'zone': {         // the ground turns, then the dome or the bells come down over it
-          if (!this.sees(e.x, e.y)) { this.sync(); break; } const X = e.x * T, Y = e.y * T, W = e.kind === 'weave', c = W ? '#a8fff3' : '#f4cf7a';
+          if (!this.sees(e.x, e.y)) { this.sync(); break; } const X = e.x * T, Y = e.y * T, c = '#f4cf7a';
           if (!e.on) { this.sync(); sfx(e.broke ? 'die' : 'end'); if (e.broke) { this.float(e.x, e.y, 'อนาเขตแตก!', 'dmg'); this.shake = .3; } for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, r = (e.r + .5) * T; this.smoke(X + Math.cos(a) * r, .6, Y + Math.sin(a) * r, 3, .5, c); } await this.tween(260, () => {}); break; }
-          const g = zoneGroup(e), air = g.userData.air; g.position.set(X, 0, Y); this.fx.add(g); this.shake = .35; sfx('roar'); sfx(W ? 'shift' : 'grave'); this.float(e.x, e.y, 'อนาเขต: ' + (W ? 'โรงทอชะตา' : 'ลานร้อยระฆัง'), 'gold'); let n = 0;
-          await this.tween(900, k => { const q = 1 - (1 - Math.min(1, k * 1.6)) ** 3; g.scale.set(q, 1, q); g.rotation.y = (1 - q) * 1.6; const d = Math.max(0, (k - .3) / .7), v = 1 - Math.exp(-d * 6) * Math.cos(d * 12); air.visible = k > .3; if (W) air.scale.set(1, Math.max(.01, v), 1); else air.position.y = (1 - Math.min(1, d * 1.25) ** 2) * 6; if (k * 6 > n) { n++; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + n, r = (e.r + .5) * T * q; this.smoke(X + Math.cos(a) * r, .2, Y + Math.sin(a) * r, 1, .5, i % 2 ? c : '#ffffff'); } } });
+          if (e.who && this.units.get(e.u)) await toll(this, KIT, this.cast(this.units.get(e.u), S.units.find(w => w.id === e.u)), e.who.map(id => this.units.get(id)).filter(Boolean).map(q => this.cast(q)));
+          const g = zoneGroup(e), air = g.userData.air; g.position.set(X, 0, Y); this.fx.add(g); this.shake = .35; sfx('roar'); sfx('grave'); this.float(e.x, e.y, 'อนาเขต: ลานร้อยระฆัง', 'gold'); let n = 0;
+          await this.tween(900, k => { const q = 1 - (1 - Math.min(1, k * 1.6)) ** 3; g.scale.set(q, 1, q); g.rotation.y = (1 - q) * 1.6; const d = Math.max(0, (k - .3) / .7); air.visible = k > .3; air.position.y = (1 - Math.min(1, d * 1.25) ** 2) * 6; if (k * 6 > n) { n++; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + n, r = (e.r + .5) * T * q; this.smoke(X + Math.cos(a) * r, .2, Y + Math.sin(a) * r, 1, .5, i % 2 ? c : '#ffffff'); } } });
           this.fx.remove(g); this.sync(); await this.tween(160, () => {}); break;
         }
         case 'toll': if (this.sees(e.x, e.y)) { sfx('grave'); this.shake = .3; let n = 0; await this.tween(380, k => { if (k * 5 > n) { n++; const r = (e.r + .5) * T * n / 5; for (let i = 0; i < 8 + n * 3; i++) { const a = i / (8 + n * 3) * 6.283; this.smoke(e.x * T + Math.cos(a) * r, .3, e.y * T + Math.sin(a) * r, 1, .4, i % 2 ? '#f4cf7a' : '#ffffff'); } } }); } break;
@@ -525,6 +532,8 @@ export class View {
     }
     this.sync();
   }
+  /** what the pocket worlds need to know about a unit */
+  cast(o, u) { const d = unitDef(o.type, o.tribe); return { tribe: o.tribe, type: o.type, name: d.name, max: u?.max || d.hp, big: isGiant(o.type) }; }
   turnTo(o, r) { const a = o.body.rotation.y, d = Math.atan2(Math.sin(r - a), Math.cos(r - a)); this.tween(150, k => { o.body.rotation.y = a + d * ease(k); }); }
   hurt(o, n) { const p = o.g.position; this.float(p.x / T, p.z / T, '−' + n, 'dmg'); const u = this.S.units.find(q => q.id === o.id); if (u) this.dress(u, o); }
 
@@ -532,7 +541,7 @@ export class View {
     this.time += dt; const t = this.time; this.ground.tick(dt); this.clouds.tick(t);
     if (this.shake) { this.shake *= Math.exp(-dt * 11); if (this.shake < .004) this.shake = 0; this.place(); }
     if (this.S && (this.ear = (this.ear || 0) - dt) < 0) { this.ear = .6; const c = at(this.S, Math.round(this.center.x / T), Math.round(this.center.z / T)); if (c && this.sees(c.x, c.y)) setPlace(c.biome); }
-    for (const w of [...this.tweens]) { w.t += dt; const k = Math.min(1, w.t / w.d); w.fn(k); if (k >= 1) { this.tweens.delete(w); w.res(); } }
+    const rate = this.realm?.rate || 1; for (const w of [...this.tweens]) { w.t += dt * rate; const k = Math.min(1, w.t / w.d); w.fn(k); if (k >= 1) { this.tweens.delete(w); w.res(); } }
     if (this.goal) { const f = 1 - Math.exp(-dt * 7); this.center.lerp(this.goal.p, f); this.zoom += (this.goal.z - this.zoom) * f; if (this.center.distanceTo(this.goal.p) < .02 && Math.abs(this.zoom - this.goal.z) < .02) this.goal = null; this.place(); }
     if (this.drift) { this.center.x += Math.sin(t * .1) * dt * .5; this.center.z += Math.cos(t * .13) * dt * .5; this.place(); }
     for (const o of this.units.values()) {
@@ -549,7 +558,7 @@ export class View {
       if (o.g.visible) { const p = o.g.position, [x, y] = this.screen(p.x, p.y + o.tall * o.g.scale.x + .12, p.z); o.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; o.el.style.display = ''; } else o.el.style.display = 'none';
     }
     (this.fires || []).forEach((m, i) => { const w = Math.sin(t * 9 + i * 2.1), k = m.userData.k; m.scale.set(k * (1 + w * .08), k * (1.15 + w * .22), k * (1 + w * .08)); m.rotation.y = t * .8 + i; });
-    for (const m of this.paper || []) { m.position.y = .85 + Math.sin(t * 2.4 + m.position.x) * .1; m.rotation.y = t * 1.3; } for (const g of this.zones || []) { const a = g.userData.air; if (g.userData.k === 'weave') a.rotation.y = t * .25; else { a.rotation.y = -t * .3; for (const b of a.children) b.rotation.z = Math.sin(t * 3.2 + b.userData.a * 3) * .28; } }
+    for (const m of this.paper || []) { m.position.y = .85 + Math.sin(t * 2.4 + m.position.x) * .1; m.rotation.y = t * 1.3; } for (const g of this.zones || []) { const a = g.userData.air; { a.rotation.y = -t * .3; for (const b of a.children) b.rotation.z = Math.sin(t * 3.2 + b.userData.a * 3) * .28; } }
     glowMat(true).opacity = .72 + Math.sin(t * 2.6) * .28; for (const m of this.shine || []) if (m.userData.y) { m.position.y = m.userData.y + Math.sin(t * 2.6 + m.position.x) * .1; m.rotation.y = t * 1.8; }
     if (this.siege?.length && (this.puff = (this.puff || 0) - dt) < 0) { this.puff = .45; for (const c of this.siege) this.smoke(c.x * T + Math.sin(t * 3) * .4, 1.3, c.y * T + Math.cos(t * 2) * .4, 3, .45, '#54505a'); }
     for (const [id, o] of this.cities) { if (!o.m.visible) { o.el.style.display = 'none'; continue; } const [x, y] = this.screen(o.m.position.x + T * .5, 0, o.m.position.z + T * .5); o.el.style.display = ''; o.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-30%)`; }
@@ -557,6 +566,6 @@ export class View {
     for (const [id, e] of this.floats || []) { const o = this.units.get(id); if (!o) { e.style.display = 'none'; continue; } const p = o.g.position, [x, y] = this.screen(p.x, p.y + o.tall * o.g.scale.x + .12, p.z); e.style.transform = `translate(${x}px,${y - 26 - Math.abs(Math.sin(t * 3.2)) * 9}px) translate(-50%,-100%)`; }
     this.labels.classList.toggle('far', this.zoom > 15);
     this.marks.children.forEach((m, i) => { const k = 1 + Math.sin(t * 5 + i) * .05; m.scale.x = m.scale.z = (m.userData.s ||= m.scale.x) * k; });
-    this.r.render(this.scene, this.cam);
+    if (this.realm) { this.realm.tick(t, dt); this.r.render(this.realm.s, this.realm.cam); } else this.r.render(this.scene, this.cam);
   }
 }
